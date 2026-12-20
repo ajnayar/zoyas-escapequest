@@ -132,6 +132,18 @@ export class PuzzleModalController {
       case 'jigsaw':
         this.renderJigsaw(puzzle);
         break;
+      case 'targetMath':
+        this.renderTargetMath(puzzle);
+        break;
+      case 'orderLogic':
+        this.renderOrderLogic(puzzle);
+        break;
+      case 'latinGrid':
+        this.renderLatinGrid(puzzle);
+        break;
+      case 'plateAlign':
+        this.renderPlateAlign(puzzle);
+        break;
     }
   }
 
@@ -591,6 +603,339 @@ export class PuzzleModalController {
 
     renderTiles();
     this.stageEl.appendChild(grid);
+  }
+
+  /* ---- 10. Target Number Math Trick ---- */
+  renderTargetMath(puzzle) {
+    const slots = [null, null, null];
+    let activeSlot = 0;
+
+    const exprBar = document.createElement('div');
+    exprBar.className = 'math-expr-bar';
+
+    const cardRow = document.createElement('div');
+    cardRow.className = 'math-card-row';
+
+    const evalSlots = () => {
+      if (slots.some((s) => s === null)) return null;
+      const [a, b, c] = slots.map((idx) => puzzle.cards[idx]);
+      if (puzzle.mode === 'sum3') return a + b + c;
+      if (puzzle.mode === 'exprAddSub') return a + b - c;
+      if (puzzle.mode === 'exprMulAdd') return a * b + c;
+      if (puzzle.mode === 'exprMulSub') return a * b - c;
+      return null;
+    };
+
+    const op1 = puzzle.mode === 'exprMulAdd' || puzzle.mode === 'exprMulSub' ? '×' : '+';
+    const op2 = puzzle.mode === 'sum3' ? '+' : puzzle.mode === 'exprMulAdd' ? '+' : '−';
+
+    const render = () => {
+      const val = evalSlots();
+      const sVal = (i) => (slots[i] === null ? '?' : String(puzzle.cards[slots[i]]));
+
+      exprBar.innerHTML = '';
+      if (puzzle.mode === 'exprMulAdd' || puzzle.mode === 'exprMulSub') {
+        exprBar.append(document.createTextNode('('));
+      }
+
+      [0, 1, 2].forEach((slotIdx) => {
+        if (slotIdx === 1) exprBar.append(document.createTextNode(` ${op1} `));
+        if (slotIdx === 2) {
+          if (puzzle.mode === 'exprMulAdd' || puzzle.mode === 'exprMulSub') {
+            exprBar.append(document.createTextNode(')'));
+          }
+          exprBar.append(document.createTextNode(` ${op2} `));
+        }
+
+        const slotBtn = document.createElement('button');
+        slotBtn.type = 'button';
+        slotBtn.className = 'math-slot' + (activeSlot === slotIdx ? ' is-active' : '') + (slots[slotIdx] !== null ? ' is-filled' : '');
+        slotBtn.textContent = sVal(slotIdx);
+        slotBtn.addEventListener('click', () => {
+          if (slots[slotIdx] !== null && activeSlot === slotIdx) {
+            slots[slotIdx] = null;
+            sound.playTick();
+          } else {
+            activeSlot = slotIdx;
+          }
+          render();
+        });
+        exprBar.appendChild(slotBtn);
+      });
+
+      const eqSpan = document.createElement('span');
+      eqSpan.className = 'math-eq-target';
+      eqSpan.textContent = val === null ? ` = ${puzzle.target}` : ` = ${val} (Goal: ${puzzle.target})`;
+      exprBar.appendChild(eqSpan);
+
+      cardRow.innerHTML = '';
+      puzzle.cards.forEach((num, idx) => {
+        const used = slots.includes(idx);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'math-token-btn' + (used ? ' is-used' : '');
+        btn.textContent = String(num);
+        btn.disabled = used;
+        btn.addEventListener('click', () => {
+          slots[activeSlot] = idx;
+          sound.playTick();
+          const nextEmpty = slots.findIndex((s) => s === null);
+          if (nextEmpty !== -1) activeSlot = nextEmpty;
+          render();
+          const result = evalSlots();
+          if (result !== null) {
+            if (result === puzzle.target) {
+              this.triggerWin(`Exact hit! ${result} = ${puzzle.target}!`);
+            } else {
+              this.setFeedback(`That equals ${result} — tap a slot to clear or swap a card to hit ${puzzle.target}!`, 'error');
+              sound.playError();
+            }
+          }
+        });
+        cardRow.appendChild(btn);
+      });
+    };
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn btn--soft btn--sm';
+    clearBtn.textContent = '↺ Clear Slots';
+    clearBtn.addEventListener('click', () => {
+      slots[0] = slots[1] = slots[2] = null;
+      activeSlot = 0;
+      this.setFeedback('');
+      render();
+    });
+
+    render();
+    this.stageEl.append(exprBar, cardRow, clearBtn);
+  }
+
+  /* ---- 11. Logic Lineup Ordering ---- */
+  renderOrderLogic(puzzle) {
+    const clueList = document.createElement('div');
+    clueList.className = 'deduction-clues';
+    for (const text of puzzle.clues) {
+      const row = document.createElement('div');
+      row.className = 'deduction-row';
+      row.innerHTML = `<span class="deduction-hint-text">• ${text}</span>`;
+      clueList.appendChild(row);
+    }
+
+    const order = [...puzzle.initialOrder];
+    let selectedSlot = null;
+
+    const slotsWrap = document.createElement('div');
+    slotsWrap.className = 'order-slots-row';
+
+    const renderSlots = () => {
+      slotsWrap.innerHTML = '';
+      order.forEach((itemIdx, slotIdx) => {
+        const it = puzzle.items[itemIdx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'order-slot-card' + (selectedSlot === slotIdx ? ' is-selected' : '');
+        btn.innerHTML = `
+          <span class="order-slot-num">Slot ${slotIdx + 1}</span>
+          <span class="order-slot-icon">${it.icon}</span>
+          <span class="order-slot-name">${it.name}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (selectedSlot === null) {
+            selectedSlot = slotIdx;
+            sound.playTick();
+            renderSlots();
+          } else if (selectedSlot === slotIdx) {
+            selectedSlot = null;
+            renderSlots();
+          } else {
+            [order[selectedSlot], order[slotIdx]] = [order[slotIdx], order[selectedSlot]];
+            selectedSlot = null;
+            sound.playSwitch(true);
+            renderSlots();
+          }
+        });
+        slotsWrap.appendChild(btn);
+      });
+    };
+
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'btn btn--primary';
+    checkBtn.textContent = 'Check Lineup Order';
+    checkBtn.addEventListener('click', () => {
+      if (order.every((v, idx) => v === puzzle.targetOrder[idx])) {
+        this.triggerWin('Every single clue matches! Order locked in!');
+      } else {
+        this.triggerWrong('One of the clues doesn\'t match this order yet — tap two cards to swap!');
+      }
+    });
+
+    renderSlots();
+    this.stageEl.append(clueList, slotsWrap, checkBtn);
+  }
+
+  /* ---- 12. Latin-Square Logic Grid ---- */
+  renderLatinGrid(puzzle) {
+    const n = puzzle.size;
+    const givenSet = new Set(puzzle.givenKeys);
+    const board = Array.from({ length: n }, (_, r) =>
+      Array.from({ length: n }, (_, c) => (givenSet.has(`${r},${c}`) ? puzzle.solution[r][c] : -1))
+    );
+
+    const gridEl = document.createElement('div');
+    gridEl.className = 'latin-grid';
+    gridEl.style.gridTemplateColumns = `repeat(${n}, 62px)`;
+
+    const renderBoard = () => {
+      gridEl.innerHTML = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const isGiven = givenSet.has(`${r},${c}`);
+          const val = board[r][c];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'latin-cell' + (isGiven ? ' is-given' : '');
+          btn.disabled = isGiven;
+          btn.textContent = val === -1 ? '·' : puzzle.symbols[val];
+          btn.setAttribute('aria-label', `Row ${r + 1} Col ${c + 1}`);
+          btn.addEventListener('click', () => {
+            board[r][c] = (board[r][c] + 1) % n;
+            sound.playTick();
+            renderBoard();
+          });
+          gridEl.appendChild(btn);
+        }
+      }
+    };
+
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'btn btn--primary';
+    checkBtn.textContent = 'Check Logic Grid';
+    checkBtn.addEventListener('click', () => {
+      for (let r = 0; r < n; r++) {
+        const rowSet = new Set(board[r]);
+        if (rowSet.has(-1) || rowSet.size !== n) {
+          this.triggerWrong('Every row must have all symbols with no repeats!');
+          return;
+        }
+      }
+      for (let c = 0; c < n; c++) {
+        const colSet = new Set(board.map((row) => row[c]));
+        if (colSet.size !== n) {
+          this.triggerWrong('Every column must have all symbols with no repeats!');
+          return;
+        }
+      }
+      this.triggerWin('Pure logic perfection — zero repeats!');
+    });
+
+    renderBoard();
+    this.stageEl.append(gridEl, checkBtn);
+  }
+
+  /* ---- 13. First-Person Interactive Block-to-Plate Alignment Board ---- */
+  renderPlateAlign(puzzle) {
+    const { room, blocks } = puzzle;
+    let selectedIdx = 0;
+
+    const gridEl = document.createElement('div');
+    gridEl.className = 'plate-align-grid';
+
+    const renderBoard = () => {
+      gridEl.innerHTML = '';
+      for (let r = 1; r <= 7; r++) {
+        for (let c = 1; c <= 12; c++) {
+          const isWall = room.layout[r][c] === '#';
+          const plate = (room.plates || []).find((p) => p.col === c && p.row === r);
+          const blkIdx = blocks.findIndex((b) => b.col === c && b.row === r);
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'plate-cell';
+          if (isWall) {
+            cell.classList.add('is-wall');
+            cell.disabled = true;
+          } else if (blkIdx !== -1) {
+            cell.classList.add('is-block');
+            if (blkIdx === selectedIdx) cell.classList.add('is-selected');
+            if (plate) cell.classList.add('is-matched');
+            cell.textContent = blocks[blkIdx].icon || '📦';
+            cell.addEventListener('click', () => {
+              selectedIdx = blkIdx;
+              sound.playTick();
+              renderBoard();
+            });
+          } else if (plate) {
+            cell.classList.add('is-plate');
+            cell.textContent = plate.icon || '⭐';
+            cell.disabled = true;
+          } else {
+            cell.disabled = true;
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+    };
+
+    const trySlide = (dc, dr) => {
+      const b = blocks[selectedIdx];
+      if (!b) return;
+      const nc = b.col + dc;
+      const nr = b.row + dr;
+      if (nr < 1 || nr > 7 || nc < 1 || nc > 12) return;
+      if (room.layout[nr][nc] === '#') return;
+      if (blocks.some((other, idx) => idx !== selectedIdx && other.col === nc && other.row === nr)) return;
+      if ((room.npcs || []).some((n) => n.col === nc && n.row === nr)) return;
+      if ((room.objects || []).some((o) => !o.itemId && o.col === nc && o.row === nr)) return;
+
+      b.col = nc;
+      b.row = nr;
+      sound.playPush();
+      renderBoard();
+      if (puzzle.onMove) puzzle.onMove();
+
+      const allPressed = (room.plates || []).every((p) => blocks.some((blk) => blk.col === p.col && blk.row === p.row));
+      if (allPressed) {
+        this.triggerWin(room.platesRewardToast || 'All plates locked in!');
+      }
+    };
+
+    const ctrlRow = document.createElement('div');
+    ctrlRow.className = 'plate-ctrl-row';
+    [
+      ['◀ Left', -1, 0],
+      ['▲ Up', 0, -1],
+      ['▼ Down', 0, 1],
+      ['▶ Right', 1, 0]
+    ].forEach(([lbl, dc, dr]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn--soft btn--sm';
+      btn.textContent = lbl;
+      btn.addEventListener('click', () => trySlide(dc, dr));
+      ctrlRow.appendChild(btn);
+    });
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'btn btn--ghost btn--sm';
+    resetBtn.textContent = '↺ Reset Positions';
+    resetBtn.addEventListener('click', () => {
+      (room.blocks || []).forEach((orig, idx) => {
+        if (blocks[idx]) {
+          blocks[idx].col = orig.col;
+          blocks[idx].row = orig.row;
+        }
+      });
+      if (puzzle.onMove) puzzle.onMove();
+      sound.playPush();
+      renderBoard();
+    });
+
+    renderBoard();
+    this.stageEl.append(gridEl, ctrlRow, resetBtn);
   }
 
   appendAnswerForm(placeholder, onSubmit, inputMode = 'text') {

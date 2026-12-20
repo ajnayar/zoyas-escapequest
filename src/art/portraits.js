@@ -6,8 +6,20 @@
 
 import { DEFAULT_AVATAR, FRIEND_ROLES } from '../types.js';
 
+const REALISTIC_PORTRAITS = {
+  hermione: './assets/portraits/hermione.jpg',
+  ron: './assets/portraits/ron.jpg',
+  dobby: './assets/portraits/dobby.jpg',
+  hagrid: './assets/portraits/hagrid.jpg',
+  george: './assets/portraits/george.jpg',
+  julian: './assets/portraits/julian.jpg',
+  anne: './assets/portraits/anne.jpg'
+};
+
 export function renderHumanPortrait(cfg = {}, bg = '#f3ebd8') {
   const a = { ...DEFAULT_AVATAR, ...cfg };
+  const uid = Math.random().toString(36).slice(2, 7);
+
   const hairBack = {
     ponytail: `<circle cx="78" cy="40" r="14" fill="${a.hairColor}"/><path d="M26 42 Q26 16 50 16 Q74 16 74 42 L74 58 L26 58 Z" fill="${a.hairColor}"/>`,
     bob: `<path d="M22 48 Q22 14 50 14 Q78 14 78 48 L76 66 Q66 64 62 56 L38 56 Q34 64 24 66 Z" fill="${a.hairColor}"/>`,
@@ -33,34 +45,48 @@ export function renderHumanPortrait(cfg = {}, bg = '#f3ebd8') {
     : '';
 
   const accessory = {
-    glasses: `<g stroke="#2a241f" stroke-width="2.2" fill="rgba(255,255,255,0.22)"><circle cx="41" cy="48" r="7"/><circle cx="59" cy="48" r="7"/><line x1="48" y1="48" x2="52" y2="48"/></g>`,
+    glasses: `<g stroke="#2a241f" stroke-width="2" fill="rgba(255,255,255,0.22)"><circle cx="40.5" cy="48" r="7"/><circle cx="59.5" cy="48" r="7"/><line x1="47.5" y1="48" x2="52.5" y2="48"/></g>`,
     star: `<polygon points="68,26 70,31 75,31 71,34 72,39 68,36 64,39 65,34 61,31 66,31" fill="#f5c644" stroke="#9e6d0b" stroke-width="1"/>`,
     hat: `<path d="M22 30 Q50 10 78 30 Z" fill="${a.outfitColor}" stroke="#231c15" stroke-width="1.5"/><ellipse cx="50" cy="30" rx="32" ry="6" fill="${a.outfitColor}" stroke="#231c15" stroke-width="1.5"/>`,
-    scar: `<path d="M53 31 L50 36 L54 36 L51 41" fill="none" stroke="#b3392b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
     none: ''
   }[a.accessory] || '';
 
-  const beard = a.beard
-    ? `<path d="M28 54 Q28 76 50 78 Q72 76 72 54 Q62 63 50 63 Q38 63 28 54 Z" fill="${a.hairColor}"/>`
-    : '';
-
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Character portrait">
-    <rect width="100" height="100" rx="18" fill="${bg}"/>
-    <circle cx="50" cy="54" r="42" fill="rgba(255,255,255,0.35)"/>
+    <defs>
+      <radialGradient id="bg_${uid}" cx="35%" cy="28%" r="75%">
+        <stop offset="0%" stop-color="#fffaf0"/>
+        <stop offset="100%" stop-color="${bg}"/>
+      </radialGradient>
+      <radialGradient id="skin_${uid}" cx="42%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+        <stop offset="65%" stop-color="${a.skinTone}" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#3d2210" stop-opacity="0.2"/>
+      </radialGradient>
+    </defs>
+    <rect width="100" height="100" rx="18" fill="url(#bg_${uid})"/>
     ${hairBack}
     ${outfit}
+    <path d="M18 100 Q20 73 50 73 Q80 73 82 100 Z" fill="rgba(0,0,0,0.08)"/>
     <rect x="43" y="61" width="14" height="14" rx="5" fill="${a.skinTone}"/>
+    <rect x="43" y="61" width="14" height="7" rx="3" fill="rgba(60,30,10,0.16)"/>
     ${scarf}
     <circle cx="50" cy="46" r="22" fill="${a.skinTone}"/>
+    <circle cx="50" cy="46" r="22" fill="url(#skin_${uid})"/>
     ${hairBangs}
-    <circle cx="41" cy="48" r="2.8" fill="#231c16"/>
-    <circle cx="59" cy="48" r="2.8" fill="#231c16"/>
-    <circle cx="42" cy="47" r="1" fill="#fff"/>
-    <circle cx="60" cy="47" r="1" fill="#fff"/>
-    <ellipse cx="35" cy="54" rx="4" ry="2.2" fill="#e58d7c" opacity="0.45"/>
-    <ellipse cx="65" cy="54" rx="4" ry="2.2" fill="#e58d7c" opacity="0.45"/>
-    ${beard}
-    <path d="M43 57 Q50 63 57 57" fill="none" stroke="#4a2c1d" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M35 41 Q41 38 45 41" fill="none" stroke="${a.hairColor}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M55 41 Q59 38 65 41" fill="none" stroke="${a.hairColor}" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="40.5" cy="48" rx="4.2" ry="3.4" fill="#fff"/>
+    <ellipse cx="59.5" cy="48" rx="4.2" ry="3.4" fill="#fff"/>
+    <circle cx="40.8" cy="48" r="2.7" fill="#4a311f"/>
+    <circle cx="59.8" cy="48" r="2.7" fill="#4a311f"/>
+    <circle cx="40.8" cy="48" r="1.4" fill="#18120e"/>
+    <circle cx="59.8" cy="48" r="1.4" fill="#18120e"/>
+    <circle cx="41.8" cy="46.8" r="0.9" fill="#fff"/>
+    <circle cx="60.8" cy="46.8" r="0.9" fill="#fff"/>
+    <path d="M48 49 Q50 53 52 51" fill="none" stroke="rgba(95,52,28,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="34" cy="54" rx="4.2" ry="2.2" fill="#e5806e" opacity="0.38"/>
+    <ellipse cx="66" cy="54" rx="4.2" ry="2.2" fill="#e5806e" opacity="0.38"/>
+    <path d="M43 57 Q50 62.5 57 57" fill="none" stroke="#693424" stroke-width="2.1" stroke-linecap="round"/>
     ${accessory}
   </svg>`;
 }
@@ -68,88 +94,80 @@ export function renderHumanPortrait(cfg = {}, bg = '#f3ebd8') {
 export function renderDogPortrait(variant = 'poppy') {
   const palettes = {
     poppy: {
-      bg: '#fdf2d8',
-      fur: '#e5a952',
-      ear: '#c4812d',
-      muzzle: '#fce9c7',
-      patch: null,
-      collar: '#d9534f',
-      tag: '#f7d154',
-      bow: true
+      bg1: '#fff6e0', bg2: '#f4d9a6',
+      fur: '#e5a44c', furDark: '#b87222', ear: '#ad651b',
+      muzzle: '#fce9c7', patch: null, collar: '#d9534f', tag: '#f7d154', bow: true
     },
     miles: {
-      bg: '#e5f2ee',
-      fur: '#f7f2e8',
-      ear: '#6e4527',
-      muzzle: '#ffffff',
-      patch: '#7c4f2d',
-      collar: '#297978',
-      tag: '#f4c542',
-      bow: false
+      bg1: '#eef7f4', bg2: '#cbe3db',
+      fur: '#f9f5ec', furDark: '#d6cbb8', ear: '#6b4122',
+      muzzle: '#ffffff', patch: '#7c4f2d', collar: '#297978', tag: '#f4c542', bow: false
     },
     timmy: {
-      bg: '#e8eff2',
-      fur: '#a87442',
-      ear: '#6e4722',
-      muzzle: '#dfc099',
-      patch: '#7d522a',
-      collar: '#8f3028',
-      tag: '#eab338',
-      bow: false
+      bg1: '#eef3f6', bg2: '#c9d9e3',
+      fur: '#a87442', furDark: '#7a4d24', ear: '#633d1b',
+      muzzle: '#e2c49c', patch: '#7d522a', collar: '#8f3028', tag: '#eab338', bow: false
     }
   };
   const p = palettes[variant] || palettes.poppy;
 
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dog portrait">
-    <rect width="100" height="100" rx="18" fill="${p.bg}"/>
-    <ellipse cx="25" cy="48" rx="11" ry="20" transform="rotate(14 25 48)" fill="${p.ear}"/>
-    <ellipse cx="75" cy="48" rx="11" ry="20" transform="rotate(-14 75 48)" fill="${p.ear}"/>
-    <path d="M22 100 Q26 70 50 70 Q74 70 78 100 Z" fill="${p.fur}"/>
+    <defs>
+      <radialGradient id="dogbg_${variant}" cx="35%" cy="25%" r="80%">
+        <stop offset="0%" stop-color="${p.bg1}"/>
+        <stop offset="100%" stop-color="${p.bg2}"/>
+      </radialGradient>
+      <radialGradient id="dogfur_${variant}" cx="45%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="${p.fur}"/>
+        <stop offset="100%" stop-color="${p.furDark}"/>
+      </radialGradient>
+    </defs>
+    <rect width="100" height="100" rx="18" fill="url(#dogbg_${variant})"/>
+    <ellipse cx="24" cy="48" rx="12" ry="21" transform="rotate(14 24 48)" fill="${p.ear}"/>
+    <ellipse cx="76" cy="48" rx="12" ry="21" transform="rotate(-14 76 48)" fill="${p.ear}"/>
+    <path d="M22 100 Q26 70 50 70 Q74 70 78 100 Z" fill="url(#dogfur_${variant})"/>
     <rect x="31" y="70" width="38" height="9" rx="4.5" fill="${p.collar}"/>
-    <circle cx="50" cy="82" r="5" fill="${p.tag}"/>
-    <circle cx="50" cy="47" r="24" fill="${p.fur}"/>
-    ${p.patch ? `<ellipse cx="38" cy="44" rx="11" ry="9" fill="${p.patch}" opacity="0.88"/>` : ''}
-    <ellipse cx="50" cy="56" rx="14" ry="11" fill="${p.muzzle}"/>
-    <circle cx="40" cy="44" r="3.4" fill="#231a14"/>
-    <circle cx="60" cy="44" r="3.4" fill="#231a14"/>
-    <circle cx="41.2" cy="42.8" r="1.2" fill="#fff"/>
-    <circle cx="61.2" cy="42.8" r="1.2" fill="#fff"/>
-    <ellipse cx="50" cy="52" rx="5.5" ry="4" fill="#2b1e17"/>
+    <circle cx="50" cy="82" r="5" fill="${p.tag}" stroke="#7c560b" stroke-width="1"/>
+    <circle cx="50" cy="47" r="24" fill="url(#dogfur_${variant})"/>
+    ${p.patch ? `<ellipse cx="38" cy="44" rx="12" ry="10" fill="${p.patch}" opacity="0.9"/>` : ''}
+    <ellipse cx="50" cy="56" rx="14.5" ry="11.5" fill="${p.muzzle}"/>
+    <circle cx="40" cy="44" r="4" fill="#1e1510"/>
+    <circle cx="60" cy="44" r="4" fill="#1e1510"/>
+    <circle cx="41.4" cy="42.5" r="1.4" fill="#fff"/>
+    <circle cx="61.4" cy="42.5" r="1.4" fill="#fff"/>
+    <ellipse cx="50" cy="52" rx="6" ry="4.2" fill="#2b1e17"/>
+    <ellipse cx="48.5" cy="50.8" rx="2" ry="1" fill="rgba(255,255,255,0.4)"/>
     <path d="M43 59 Q50 65 57 59" fill="none" stroke="#3b261a" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M47 61 Q50 69 53 61 Z" fill="#e56b70"/>
-    ${p.bow ? `<g transform="translate(62 24)"><ellipse cx="-5" cy="0" rx="6" ry="4" fill="#e25858"/><ellipse cx="5" cy="0" rx="6" ry="4" fill="#e25858"/><circle cx="0" cy="0" r="3" fill="#f7d154"/></g>` : ''}
-  </svg>`;
-}
-
-export function renderElfPortrait() {
-  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dobby portrait">
-    <rect width="100" height="100" rx="18" fill="#efe6d5"/>
-    <polygon points="8,44 33,36 31,56" fill="#dfb692"/>
-    <polygon points="92,44 67,36 69,56" fill="#dfb692"/>
-    <path d="M22 100 Q26 71 50 71 Q74 71 78 100 Z" fill="#cfc3aa"/>
-    <circle cx="50" cy="48" r="21" fill="#e6be9a"/>
-    <circle cx="41" cy="46" r="5.5" fill="#fff"/><circle cx="41" cy="46" r="3.2" fill="#2f855a"/>
-    <circle cx="59" cy="46" r="5.5" fill="#fff"/><circle cx="59" cy="46" r="3.2" fill="#2f855a"/>
-    <polygon points="50,48 46,56 54,56" fill="#d3a57d"/>
-    <path d="M42 61 Q50 67 58 61" fill="none" stroke="#5a3c28" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M47 61 Q50 69.5 53 61 Z" fill="#e56b70"/>
+    ${p.bow ? `<g transform="translate(63 23)"><ellipse cx="-5.5" cy="0" rx="6.5" ry="4.2" fill="#e25858"/><ellipse cx="5.5" cy="0" rx="6.5" ry="4.2" fill="#e25858"/><circle cx="0" cy="0" r="3" fill="#f7d154"/></g>` : ''}
   </svg>`;
 }
 
 export function renderOwlPortrait() {
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Barnaby the Owl portrait">
-    <rect width="100" height="100" rx="18" fill="#e8eedf"/>
-    <ellipse cx="50" cy="64" rx="28" ry="30" fill="#7c5b3e"/>
-    <ellipse cx="50" cy="70" rx="17" ry="20" fill="#eadbc2"/>
-    <polygon points="27,32 37,20 43,34" fill="#63452c"/>
-    <polygon points="73,32 63,20 57,34" fill="#63452c"/>
-    <circle cx="40" cy="44" r="10" fill="#fff4d6"/><circle cx="40" cy="44" r="4.5" fill="#221912"/>
-    <circle cx="60" cy="44" r="10" fill="#fff4d6"/><circle cx="60" cy="44" r="4.5" fill="#221912"/>
-    <polygon points="50,47 45,56 55,56" fill="#e09a2b"/>
-    <g stroke="#2a241f" stroke-width="2" fill="none"><circle cx="40" cy="44" r="10"/><circle cx="60" cy="44" r="10"/><line x1="50" y1="44" x2="50" y2="44"/></g>
+    <defs>
+      <radialGradient id="owlbg" cx="35%" cy="30%" r="80%">
+        <stop offset="0%" stop-color="#f7fae8"/><stop offset="100%" stop-color="#c9dbb8"/>
+      </radialGradient>
+    </defs>
+    <rect width="100" height="100" rx="18" fill="url(#owlbg)"/>
+    <ellipse cx="50" cy="64" rx="29" ry="30" fill="#7c5b3e"/>
+    <ellipse cx="50" cy="70" rx="18" ry="20" fill="#eadbc2"/>
+    <polygon points="26,32 36,19 43,34" fill="#63452c"/>
+    <polygon points="74,32 64,19 57,34" fill="#63452c"/>
+    <circle cx="40" cy="44" r="10.5" fill="#fff4d6"/><circle cx="40" cy="44" r="5" fill="#221912"/><circle cx="41.5" cy="42" r="1.6" fill="#fff"/>
+    <circle cx="60" cy="44" r="10.5" fill="#fff4d6"/><circle cx="60" cy="44" r="5" fill="#221912"/><circle cx="61.5" cy="42" r="1.6" fill="#fff"/>
+    <polygon points="50,47 45,57 55,57" fill="#e09a2b"/>
+    <g stroke="#2a241f" stroke-width="2" fill="none"><circle cx="40" cy="44" r="10.5"/><circle cx="60" cy="44" r="10.5"/></g>
   </svg>`;
 }
 
 export function renderNpcPortrait(portraitId, customFriend = null) {
+  if (!customFriend && REALISTIC_PORTRAITS[portraitId]) {
+    const label = portraitId[0].toUpperCase() + portraitId.slice(1);
+    return `<img src="${REALISTIC_PORTRAITS[portraitId]}" alt="${label} portrait" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
+  }
+
   if (customFriend) {
     const roleCfg = FRIEND_ROLES.find((r) => r.id === customFriend.role) || FRIEND_ROLES[0];
     return renderHumanPortrait({
@@ -159,28 +177,12 @@ export function renderNpcPortrait(portraitId, customFriend = null) {
       outfitColor: roleCfg.outfit,
       outfitStyle: 'hoodie',
       accessory: roleCfg.accessory
-    }, '#f3f0e4');
+    }, '#e8e2ce');
   }
 
   switch (portraitId) {
-    case 'hermione':
-      return renderHumanPortrait({ hairStyle: 'curly', hairColor: '#6b4226', skinTone: '#f2cba8', outfitColor: '#2c2930', outfitStyle: 'cloak', scarfColors: ['#9e2a2b', '#e6b422'], accessory: 'none' }, '#f5ebdc');
-    case 'ron':
-      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#c45123', skinTone: '#f6d4b8', outfitColor: '#2c2930', outfitStyle: 'cloak', scarfColors: ['#9e2a2b', '#e6b422'], accessory: 'none' }, '#f5ebdc');
-    case 'harry':
-      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#1f1c1a', skinTone: '#f2cba8', outfitColor: '#2c2930', outfitStyle: 'cloak', scarfColors: ['#9e2a2b', '#e6b422'], accessory: 'glasses' }, '#f5ebdc');
-    case 'hagrid':
-      return renderHumanPortrait({ hairStyle: 'curly', hairColor: '#362318', skinTone: '#e8b691', outfitColor: '#5c4028', outfitStyle: 'coat', beard: true, accessory: 'none' }, '#ece2d0');
-    case 'dobby':
-      return renderElfPortrait();
-    case 'george':
-      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#5e3b22', skinTone: '#f0c8a4', outfitColor: '#2f6f73', outfitStyle: 'tunic', accessory: 'none' }, '#e4f0f2');
-    case 'julian':
-      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#4e331e', skinTone: '#f3cca8', outfitColor: '#34597a', outfitStyle: 'coat', accessory: 'none' }, '#e4f0f2');
-    case 'anne':
-      return renderHumanPortrait({ hairStyle: 'braids', hairColor: '#b37a32', skinTone: '#f6d4b8', outfitColor: '#c4644d', outfitStyle: 'tunic', accessory: 'star' }, '#f7eee2');
     case 'dick':
-      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#6d4423', skinTone: '#efb98e', outfitColor: '#3a6f4c', outfitStyle: 'hoodie', accessory: 'hat' }, '#e8f1e8');
+      return renderHumanPortrait({ hairStyle: 'short', hairColor: '#6d4423', skinTone: '#efb98e', outfitColor: '#3a6f4c', outfitStyle: 'coat', accessory: 'hat' }, '#d5e4d5');
     case 'timmy':
       return renderDogPortrait('timmy');
     case 'poppy':

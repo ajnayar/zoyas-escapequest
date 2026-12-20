@@ -6,7 +6,7 @@
   <title>Zoya's EscapeQuest — Cozy Storybook Room Escape Adventure</title>
   <meta name="description" content="A cozy storybook top-down room escape game for Zoya featuring logic puzzles, math tricks, ciphers, clocks, switches, and 4 magical multi-room worlds." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232e4a3d'/%3E%3Ccircle cx='24' cy='28' r='12' fill='none' stroke='%23f4c95d' stroke-width='5'/%3E%3Cpath d='M34 32 L54 32 L54 41 M46 32 L46 39' fill='none' stroke='%23f4c95d' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%23f4c95d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/main.css?v=3" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -36,25 +36,44 @@
       </header>
 
       <main class="hub-main">
-        <!-- Difficulty Selector Bar -->
-        <section class="difficulty-strip" aria-label="Select difficulty mode">
-          <div class="difficulty-strip__label">
-            <span class="section-eyebrow">Detective Rank</span>
-            <span id="difficulty-summary" class="difficulty-summary">Untimed · Glowing clues · Friendly NPC hints</span>
+        <!-- Difficulty & View Mode Selector Bar -->
+        <section class="difficulty-strip" aria-label="Select difficulty and view mode">
+          <div class="difficulty-strip__group">
+            <div class="difficulty-strip__label">
+              <span class="section-eyebrow">Detective Rank</span>
+              <span id="difficulty-summary" class="difficulty-summary">Untimed · Glowing clues · Friendly NPC hints</span>
+            </div>
+            <div class="difficulty-tabs" role="radiogroup" aria-label="Difficulty level">
+              <button type="button" class="diff-tab is-active" data-difficulty="cozy" role="radio" aria-checked="true">
+                <span class="diff-tab__title">🧭 Cozy Explorer</span>
+                <span class="diff-tab__meta">Ages 7–10</span>
+              </button>
+              <button type="button" class="diff-tab" data-difficulty="detective" role="radio" aria-checked="false">
+                <span class="diff-tab__title">🔎 Clever Detective</span>
+                <span class="diff-tab__meta">Ages 11–15</span>
+              </button>
+              <button type="button" class="diff-tab" data-difficulty="sherlock" role="radio" aria-checked="false">
+                <span class="diff-tab__title">🎩 Sherlock Holmes</span>
+                <span class="diff-tab__meta">Ages 15+</span>
+              </button>
+            </div>
           </div>
-          <div class="difficulty-tabs" role="radiogroup" aria-label="Difficulty level">
-            <button type="button" class="diff-tab is-active" data-difficulty="cozy" role="radio" aria-checked="true">
-              <span class="diff-tab__title">🧭 Cozy Explorer</span>
-              <span class="diff-tab__meta">Ages 7–10</span>
-            </button>
-            <button type="button" class="diff-tab" data-difficulty="detective" role="radio" aria-checked="false">
-              <span class="diff-tab__title">🔎 Clever Detective</span>
-              <span class="diff-tab__meta">Ages 11–15</span>
-            </button>
-            <button type="button" class="diff-tab" data-difficulty="sherlock" role="radio" aria-checked="false">
-              <span class="diff-tab__title">🎩 Sherlock Holmes</span>
-              <span class="diff-tab__meta">Ages 15+</span>
-            </button>
+
+          <div class="difficulty-strip__group difficulty-strip__group--view">
+            <div class="difficulty-strip__label">
+              <span class="section-eyebrow">Exploration View</span>
+              <span id="view-summary" class="difficulty-summary">Straight-on vivid rooms &amp; realistic portraits</span>
+            </div>
+            <div class="difficulty-tabs" role="radiogroup" aria-label="View mode">
+              <button type="button" class="view-tab is-active" data-view-mode="firstPerson" role="radio" aria-checked="true">
+                <span class="diff-tab__title">👁️ First-Person 2D</span>
+                <span class="diff-tab__meta">Vivid Room View</span>
+              </button>
+              <button type="button" class="view-tab" data-view-mode="topDown" role="radio" aria-checked="false">
+                <span class="diff-tab__title">🗺️ Top-Down 2D</span>
+                <span class="diff-tab__meta">Walk &amp; Push</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -77,7 +96,7 @@
         <section class="scenarios-section" aria-label="Choose an escape scenario">
           <div class="section-head">
             <h2>Choose Your Escape World</h2>
-            <p>Each world features 4 connected rooms, helpful characters, physical room tricks, and fresh puzzles every run.</p>
+            <p>Each world features 4 connected rooms packed with riddles, math tricks, treats, and realistic characters.</p>
           </div>
           <div id="scenario-grid" class="scenario-grid"></div>
         </section>
@@ -99,7 +118,7 @@
         <div class="hud-center">
           <div class="hud-chip" id="hud-progress-chip" title="Puzzles &amp; locks solved in this world">
             <span>🧩</span>
-            <span id="hud-progress-text">0 / 5</span>
+            <span id="hud-progress-text">0 / 10</span>
           </div>
           <div class="hud-chip" id="hud-timer-chip" title="Timer">
             <span id="hud-timer-icon">⏱️</span>
@@ -109,6 +128,7 @@
         </div>
 
         <div class="hud-right">
+          <button id="btn-view-mode" class="hud-btn" type="button" title="Switch between First-Person 2D and Top-Down 2D">👁️ 1st Person</button>
           <button id="btn-journal" class="hud-btn" type="button" title="Detective Journal &amp; Clues">📓 Clues <span id="hud-clue-count" class="count-chip">0</span></button>
           <button id="btn-minimap" class="hud-btn" type="button" title="World Map">🗺️ Map</button>
           <button id="btn-reset-blocks" class="hud-btn" type="button" title="Reset movable crates/blocks in this room">↺ Reset Blocks</button>
@@ -118,9 +138,10 @@
         </div>
       </header>
 
-      <!-- Main Canvas Stage -->
+      <!-- Main Canvas & First-Person Stage -->
       <div class="game-stage-wrap">
         <div id="canvas-stage" class="canvas-stage">
+          <div id="fp-stage" class="fp-stage" hidden></div>
           <canvas id="game-canvas" aria-label="Interactive top-down escape room map"></canvas>
 
           <!-- Floating Contextual Toast / Objective Strip -->
@@ -351,7 +372,15 @@
       <div class="settings-sections">
         <!-- Appearance & Audio -->
         <section class="settings-card" aria-label="Appearance and Audio">
-          <h4 class="settings-card__title">Appearance &amp; Sound</h4>
+          <h4 class="settings-card__title">Appearance, View &amp; Sound</h4>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
+              <strong>👁️ First-Person 2D Room View</strong>
+              <span>Look straight into vivid 2D rooms (turn OFF for Top-Down walk mode)</span>
+            </div>
+            <button id="toggle-view-mode" class="toggle-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle First-Person 2D View"></button>
+          </div>
 
           <div class="setting-row">
             <div class="setting-row__info">
@@ -424,6 +453,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=3"></script>
 </body>
 </html>

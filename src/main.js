@@ -4,10 +4,11 @@
  * Trophy Room, Top-Down Game Engine, Dialogue & Puzzle Modals, Mini-Map, and Auto-Save.
  */
 
-import { DIFFICULTIES, AVATAR_OPTIONS, FRIEND_ROLES, TROPHY_CATALOG } from './types.js';
+import { VIEW_MODES, DIFFICULTIES, AVATAR_OPTIONS, FRIEND_ROLES, TROPHY_CATALOG } from './types.js';
 import { store } from './storage/store.js';
 import { sound } from './audio/sound.js';
-import { renderHumanPortrait, renderNpcPortrait, renderScenarioBannerSvg } from './art/portraits.js';
+import { renderHumanPortrait, renderNpcPortrait } from './art/portraits.js';
+import { getFirstPersonBackdropSrc } from './art/firstPersonScenes.js';
 import { SCENARIO_META, buildScenario } from './scenarios/index.js';
 import { EscapeGameEngine, formatTime } from './engine/game.js';
 import { PuzzleModalController } from './puzzles/modal.js';
@@ -34,7 +35,7 @@ document.body.dataset.mode = initSettings.darkMode ? 'dark' : 'light';
 const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 dpadVisible = initSettings.showDpad === null ? isTouchDevice : Boolean(initSettings.showDpad);
 
-const engine = new EscapeGameEngine($('game-canvas'), $('canvas-stage'), {
+const engine = new EscapeGameEngine($('game-canvas'), $('canvas-stage'), $('fp-stage'), {
   onHudUpdate: (hud) => renderHud(hud),
   onTimerTick: (timer) => renderTimer(timer),
   onLeverTimerUpdate: (info) => renderLeverTimer(info),
@@ -64,6 +65,8 @@ const engine = new EscapeGameEngine($('game-canvas'), $('canvas-stage'), {
 function renderHub() {
   const profile = store.getActiveProfile();
   const diff = DIFFICULTIES[profile.selectedDifficulty] || DIFFICULTIES.cozy;
+  const viewModeId = store.getSettings().viewMode || 'firstPerson';
+  const viewMode = VIEW_MODES[viewModeId] || VIEW_MODES.firstPerson;
 
   $('header-profile-name').textContent = profile.name;
   $('header-avatar-mini').innerHTML = renderHumanPortrait(profile.avatar, '#e4efe9');
@@ -78,14 +81,24 @@ function renderHub() {
   });
   $('difficulty-summary').textContent = diff.summary;
 
+  // View mode tabs
+  document.querySelectorAll('.view-tab').forEach((btn) => {
+    const active = btn.dataset.viewMode === viewMode.id;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+  $('view-summary').textContent = viewMode.summary;
+
   // Resume banner
   const save = profile.activeSave;
   const resumeBanner = $('resume-banner');
   if (save && save.scenarioId) {
     const meta = SCENARIO_META.find((m) => m.id === save.scenarioId);
     const saveDiff = DIFFICULTIES[save.difficultyId] || DIFFICULTIES.cozy;
+    const savedPreview = buildScenario(save.scenarioId, saveDiff.id, save.seed || 4242, profile.schoolFriends);
+    const totalPuzzles = Object.keys(savedPreview.puzzles).length;
     $('resume-title').textContent = `Resume ${meta ? meta.title : save.scenarioId}`;
-    $('resume-meta').textContent = `${saveDiff.name} · ${(save.solvedPuzzles || []).length}/5 puzzles solved · ${formatTime(Math.floor(save.elapsedSeconds || 0))}`;
+    $('resume-meta').textContent = `${saveDiff.name} · ${(save.solvedPuzzles || []).length}/${totalPuzzles} puzzles solved · ${formatTime(Math.floor(save.elapsedSeconds || 0))}`;
     resumeBanner.hidden = false;
   } else {
     resumeBanner.hidden = true;
@@ -99,12 +112,13 @@ function renderHub() {
     const preview = buildScenario(meta.id, diff.id, 4242, profile.schoolFriends);
     const bestStars = store.getBestStars(meta.id, diff.id);
     const starsStr = '★'.repeat(bestStars) + '☆'.repeat(3 - bestStars);
+    const previewImgSrc = getFirstPersonBackdropSrc(meta.id, preview.startRoomId);
 
     const card = document.createElement('article');
     card.className = 'scenario-card';
     card.innerHTML = `
       <div class="scenario-art ${meta.artClass}">
-        <div class="scenario-art__scene">${renderScenarioBannerSvg(meta.id)}</div>
+        <div class="scenario-art__scene"><img src="${previewImgSrc}" alt="${escapeHtml(preview.title)} scene" /></div>
         <div class="scenario-art__meta">
           <span class="scenario-tag">${meta.tag}</span>
           <span class="scenario-stars" aria-label="${bestStars} of 3 stars">${starsStr}</span>
@@ -143,14 +157,19 @@ function launchScenario(scenarioId, difficultyId, savedState = null) {
   const profile = store.getActiveProfile();
   const seed = savedState?.seed ?? (Math.floor(Math.random() * 899999) + 100000);
   const scenario = buildScenario(scenarioId, difficultyId, seed, profile.schoolFriends);
+  const viewMode = store.getSettings().viewMode || 'firstPerson';
   currentRunMeta = { scenarioId, difficultyId };
 
   screenHub.hidden = true;
   screenGame.hidden = false;
 
+  engine.startRun(scenario, difficultyId, profile.avatar, savedState, viewMode);
   updateDpadUi();
-  engine.startRun(scenario, difficultyId, profile.avatar, savedState);
-  showToast(savedState ? `Welcome back to ${scenario.title}!` : `Entered ${scenario.title}! Tap or use arrows to explore.`);
+  showToast(savedState
+    ? `Welcome back to ${scenario.title}!`
+    : (viewMode === 'firstPerson'
+      ? `Entered ${scenario.title}! Tap characters, props & locks inside the room.`
+      : `Entered ${scenario.title}! Tap or use arrows to explore.`));
 }
 
 function returnToHub() {
@@ -170,6 +189,12 @@ function renderHud(hud) {
   $('hud-clue-count').textContent = String(hud.journalCount);
   $('hud-objective-text').textContent = hud.objective;
   $('btn-reset-blocks').hidden = !hud.hasBlocks;
+
+  const isFp = hud.viewMode !== 'topDown';
+  $('btn-view-mode').textContent = isFp ? '👁️ 1st Person' : '🗺️ Top-Down';
+  $('btn-view-mode').classList.toggle('is-active', isFp);
+  $('btn-dpad-toggle').hidden = isFp;
+  updateDpadUi();
 
   renderTimer(hud.timer);
 
@@ -232,7 +257,8 @@ function showToast(msg) {
 }
 
 function updateDpadUi() {
-  $('touch-controls').hidden = !dpadVisible;
+  const isFp = engine.viewMode === 'firstPerson';
+  $('touch-controls').hidden = isFp || !dpadVisible;
   $('btn-dpad-toggle').classList.toggle('is-active', dpadVisible);
 }
 
@@ -715,6 +741,14 @@ $('btn-settings-open').addEventListener('click', openSettingsDialog);
 $('btn-game-settings').addEventListener('click', openSettingsDialog);
 
 $('btn-back-hub').addEventListener('click', returnToHub);
+$('btn-view-mode').addEventListener('click', () => {
+  const next = engine.viewMode === 'firstPerson' ? 'topDown' : 'firstPerson';
+  store.updateSettings({ viewMode: next });
+  engine.setViewMode(next);
+  sound.playSwitch(next === 'firstPerson');
+  showToast(next === 'firstPerson' ? 'Switched to First-Person 2D View' : 'Switched to Top-Down 2D Explorer');
+  syncSettingsSwitches();
+});
 $('btn-journal').addEventListener('click', openJournal);
 $('btn-minimap').addEventListener('click', openMiniMap);
 $('btn-reset-blocks').addEventListener('click', () => engine.resetCurrentRoomBlocks());
@@ -742,6 +776,7 @@ function applyDarkMode(enabled) {
 
 function syncSettingsSwitches() {
   const s = store.getSettings();
+  $('toggle-view-mode').setAttribute('aria-checked', String((s.viewMode || 'firstPerson') === 'firstPerson'));
   $('toggle-dark-mode').setAttribute('aria-checked', String(Boolean(s.darkMode)));
   $('toggle-sfx').setAttribute('aria-checked', String(Boolean(s.sfx)));
   $('toggle-music').setAttribute('aria-checked', String(Boolean(s.music)));
@@ -771,6 +806,15 @@ function openSettingsDialog() {
   };
   dlg.showModal();
 }
+
+$('toggle-view-mode').addEventListener('click', () => {
+  const next = (store.getSettings().viewMode || 'firstPerson') === 'firstPerson' ? 'topDown' : 'firstPerson';
+  store.updateSettings({ viewMode: next });
+  if (engine.running) engine.setViewMode(next);
+  sound.playSwitch(next === 'firstPerson');
+  syncSettingsSwitches();
+  if (screenGame.hidden) renderHub();
+});
 
 $('toggle-dark-mode').addEventListener('click', () => {
   const next = !store.getSettings().darkMode;
@@ -914,6 +958,15 @@ document.querySelectorAll('.dpad-btn').forEach((btn) => {
 document.querySelectorAll('.diff-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     store.setDifficulty(btn.dataset.difficulty);
+    sound.playTick();
+    renderHub();
+  });
+});
+
+// Exploration view tab switching
+document.querySelectorAll('.view-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    store.updateSettings({ viewMode: btn.dataset.viewMode });
     sound.playTick();
     renderHub();
   });

@@ -3,6 +3,21 @@
  * school friend roles, and trophy definitions for Zoya's EscapeQuest.
  */
 
+export const VIEW_MODES = {
+  firstPerson: {
+    id: 'firstPerson',
+    name: 'First-Person 2D',
+    icon: '👁️',
+    summary: 'Straight-on vivid rooms · Realistic portraits · Clickable scene objects'
+  },
+  topDown: {
+    id: 'topDown',
+    name: 'Top-Down 2D',
+    icon: '🗺️',
+    summary: 'Walk your explorer sprite · Push physical blocks · Classic tile view'
+  }
+};
+
 export const DIFFICULTIES = {
   cozy: {
     id: 'cozy',

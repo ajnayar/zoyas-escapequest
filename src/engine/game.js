@@ -9,16 +9,20 @@ import { DIFFICULTIES } from '../types.js';
 import { sound } from '../audio/sound.js';
 import { findPath } from './pathfinding.js';
 import { RoomRenderer, GRID_COLS, GRID_ROWS, TILE } from './renderer.js';
+import { FirstPersonView } from './firstPersonView.js';
 
 const PLAYER_SPEED = 230; // logical px / sec
 const PUSH_COOLDOWN = 0.24;
 
 export class EscapeGameEngine {
-  constructor(canvas, stageContainer, callbacks) {
+  constructor(canvas, stageContainer, fpStageEl, callbacks) {
     this.canvas = canvas;
     this.stageContainer = stageContainer;
+    this.fpStageEl = fpStageEl;
     this.callbacks = callbacks;
     this.renderer = new RoomRenderer(canvas);
+    this.firstPersonView = new FirstPersonView(fpStageEl, this);
+    this.viewMode = 'firstPerson';
 
     this.running = false;
     this.paused = false;
@@ -38,11 +42,16 @@ export class EscapeGameEngine {
     this._onKeyDown = this.handleKeyDown.bind(this);
     this._onKeyUp = this.handleKeyUp.bind(this);
     this._onPointerDown = this.handlePointerDown.bind(this);
-    this._onResize = () => this.renderer.resizeToContainer(this.stageContainer);
+    this._onResize = () => {
+      if (this.viewMode === 'topDown') {
+        this.renderer.resizeToContainer(this.stageContainer);
+      }
+    };
   }
 
-  startRun(scenario, difficultyId, playerAvatar, savedState = null) {
+  startRun(scenario, difficultyId, playerAvatar, savedState = null, viewMode = 'firstPerson') {
     this.stop();
+    this.viewMode = viewMode === 'topDown' ? 'topDown' : 'firstPerson';
 
     const diff = DIFFICULTIES[difficultyId] || DIFFICULTIES.cozy;
     const roomsById = new Map();
@@ -122,13 +131,72 @@ export class EscapeGameEngine {
     };
 
     this.attachEvents();
-    this.renderer.resizeToContainer(this.stageContainer);
+    this.applyViewModeVisibility();
 
     this.running = true;
     this.paused = false;
     this.lastTs = performance.now();
     this.emitHudUpdate();
     this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+  }
+
+  applyViewModeVisibility() {
+    const isFp = this.viewMode === 'firstPerson';
+    this.canvas.hidden = isFp;
+    this.fpStageEl.hidden = !isFp;
+    if (!isFp) {
+      this.renderer.resizeToContainer(this.stageContainer);
+    } else if (this.state) {
+      this.firstPersonView.render(this.state);
+      this.callbacks.onNearestTargetChange(null);
+    }
+  }
+
+  setViewMode(mode) {
+    const next = mode === 'topDown' ? 'topDown' : 'firstPerson';
+    if (this.viewMode === next) return;
+    this.viewMode = next;
+    if (this.state) {
+      this.state.path = [];
+      this.state.pendingTarget = null;
+      this.state.player.isMoving = false;
+    }
+    this.applyViewModeVisibility();
+    this.emitHudUpdate();
+  }
+
+  openPlateAlignModal(room) {
+    if (!this.state || this.paused) return;
+    const s = this.state;
+    if (room.platesFlag && s.flags.has(room.platesFlag)) {
+      this.callbacks.onToast('Already aligned and locked into place!');
+      return;
+    }
+    const blocks = s.blocksByRoom[room.id] || [];
+    const puzzle = {
+      type: 'plateAlign',
+      badge: 'Room Mechanism Trick',
+      title: room.platesStationName || 'Align Objects onto Plates',
+      prompt: room.platesPrompt || 'Tap an object to select it, then slide it onto the glowing floor plates! Use Reset Positions if one gets blocked.',
+      room,
+      blocks,
+      hints: [
+        'Guide one object onto a floor plate first, keeping a clear path for the second one.',
+        'Tap Reset Positions anytime if you want a fresh start.'
+      ],
+      onMove: () => this.saveNow()
+    };
+    this.setPaused(true);
+    this.callbacks.onOpenPuzzle(puzzle, { name: puzzle.title }, () => {
+      if (room.platesFlag) s.flags.add(room.platesFlag);
+      sound.playUnlock();
+      this.setPaused(false);
+      this.callbacks.onToast(room.platesRewardToast || 'Mechanism aligned!');
+      this.emitHudUpdate();
+      this.saveNow();
+    }, () => {
+      this.setPaused(false);
+    });
   }
 
   stop() {
@@ -206,7 +274,7 @@ export class EscapeGameEngine {
   }
 
   handleKeyDown(e) {
-    if (this.paused || !this.running) return;
+    if (this.paused || !this.running || this.viewMode === 'firstPerson') return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -227,7 +295,7 @@ export class EscapeGameEngine {
   }
 
   handlePointerDown(e) {
-    if (this.paused || !this.running || !this.state) return;
+    if (this.paused || !this.running || !this.state || this.viewMode === 'firstPerson') return;
     sound.ensureContext();
     const pt = this.renderer.screenToWorld(e.clientX, e.clientY);
     this.state.tapRipple = { x: pt.x, y: pt.y, t: this.timeSec };
@@ -272,7 +340,7 @@ export class EscapeGameEngine {
       this.update(dt);
     }
 
-    if (this.state) {
+    if (this.state && this.viewMode === 'topDown') {
       this.renderer.render(this.state, this.timeSec);
     }
 
@@ -305,6 +373,7 @@ export class EscapeGameEngine {
         s.switches[swId] = false;
         sound.playSwitch(false);
         this.callbacks.onToast('The timed lever clicked shut! Flip it again to reopen the gate.');
+        if (this.viewMode === 'firstPerson') this.firstPersonView.render(s);
       } else {
         s.leverTimers[swId] = next;
         activeTimed = { swId, rem: next, total: s.diff.leverDuration };
@@ -321,48 +390,50 @@ export class EscapeGameEngine {
 
     if (this.pushCooldown > 0) this.pushCooldown -= dt;
 
-    // 3. Movement input (keyboard/dpad OR tap-to-walk path)
-    let dx = 0;
-    let dy = 0;
-    if (this.keys.has('arrowup') || this.keys.has('w') || this.dpadDir === 'up') dy -= 1;
-    if (this.keys.has('arrowdown') || this.keys.has('s') || this.dpadDir === 'down') dy += 1;
-    if (this.keys.has('arrowleft') || this.keys.has('a') || this.dpadDir === 'left') dx -= 1;
-    if (this.keys.has('arrowright') || this.keys.has('d') || this.dpadDir === 'right') dx += 1;
+    // 3. Movement input (top-down only)
+    if (this.viewMode === 'topDown') {
+      let dx = 0;
+      let dy = 0;
+      if (this.keys.has('arrowup') || this.keys.has('w') || this.dpadDir === 'up') dy -= 1;
+      if (this.keys.has('arrowdown') || this.keys.has('s') || this.dpadDir === 'down') dy += 1;
+      if (this.keys.has('arrowleft') || this.keys.has('a') || this.dpadDir === 'left') dx -= 1;
+      if (this.keys.has('arrowright') || this.keys.has('d') || this.dpadDir === 'right') dx += 1;
 
-    if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
-      this.movePlayer(dx, dy, dt);
-    } else if (s.path.length > 0) {
-      const node = s.path[0];
-      const tx = node.col * TILE + TILE / 2;
-      const ty = node.row * TILE + TILE / 2;
-      const vx = tx - s.player.x;
-      const vy = ty - s.player.y;
-      const dist = Math.hypot(vx, vy);
-      if (dist <= PLAYER_SPEED * dt + 2) {
-        s.player.x = tx;
-        s.player.y = ty;
-        s.path.shift();
-        if (s.path.length === 0) {
-          s.player.isMoving = false;
-          if (s.pendingTarget) {
-            const target = s.pendingTarget;
-            s.pendingTarget = null;
-            this.faceTarget(target);
-            this.executeInteraction(target);
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        this.movePlayer(dx, dy, dt);
+      } else if (s.path.length > 0) {
+        const node = s.path[0];
+        const tx = node.col * TILE + TILE / 2;
+        const ty = node.row * TILE + TILE / 2;
+        const vx = tx - s.player.x;
+        const vy = ty - s.player.y;
+        const dist = Math.hypot(vx, vy);
+        if (dist <= PLAYER_SPEED * dt + 2) {
+          s.player.x = tx;
+          s.player.y = ty;
+          s.path.shift();
+          if (s.path.length === 0) {
+            s.player.isMoving = false;
+            if (s.pendingTarget) {
+              const target = s.pendingTarget;
+              s.pendingTarget = null;
+              this.faceTarget(target);
+              this.executeInteraction(target);
+            }
           }
+        } else {
+          this.movePlayer(vx / dist, vy / dist, dt, true);
         }
       } else {
-        this.movePlayer(vx / dist, vy / dist, dt, true);
+        s.player.isMoving = false;
       }
-    } else {
-      s.player.isMoving = false;
-    }
 
-    // 4. Update nearest interactive target prompt
-    this.updateNearestTarget();
+      // 4. Update nearest interactive target prompt
+      this.updateNearestTarget();
+    }
 
     // 5. Periodic auto-save
     this.autoSaveAcc += dt;
@@ -542,12 +613,12 @@ export class EscapeGameEngine {
   isDoorUnlocked(door) {
     if (!door.lock) return true;
     const lock = door.lock;
-    if (lock.flag && this.state.flags.has(lock.flag)) return true;
-    if (lock.puzzleId && this.state.solvedPuzzles.has(lock.puzzleId)) return true;
-    if (lock.switchId && this.state.switches[lock.switchId]) return true;
-    if (lock.allFlags && lock.allFlags.every((f) => this.state.flags.has(f))) return true;
-    if (lock.allPuzzles && lock.allPuzzles.every((p) => this.state.solvedPuzzles.has(p))) return true;
-    return false;
+    if (lock.flag && !this.state.flags.has(lock.flag)) return false;
+    if (lock.puzzleId && !this.state.solvedPuzzles.has(lock.puzzleId)) return false;
+    if (lock.switchId && !this.state.switches[lock.switchId]) return false;
+    if (lock.allFlags && !lock.allFlags.every((f) => this.state.flags.has(f))) return false;
+    if (lock.allPuzzles && !lock.allPuzzles.every((p) => this.state.solvedPuzzles.has(p))) return false;
+    return true;
   }
 
   checkDoorWalkTrigger() {
@@ -864,19 +935,25 @@ export class EscapeGameEngine {
   markNpcMet(npcId) {
     if (!this.state) return;
     this.state.flags.add(`met_${npcId}`);
+    if (this.viewMode === 'firstPerson') {
+      this.firstPersonView.render(this.state);
+    }
   }
 
   activateDoor(door) {
     const s = this.state;
 
     // Check if door can be unlocked with an item in inventory!
-    if (!this.isDoorUnlocked(door) && door.lock?.itemId) {
+    if (door.lock?.itemId && door.lock?.flag && !s.flags.has(door.lock.flag)) {
       const hasKey = s.inventory.some((it) => it.id === door.lock.itemId);
       if (hasKey) {
         this.consumeItem(door.lock.itemId);
         s.flags.add(door.lock.flag);
         sound.playUnlock();
-        this.callbacks.onToast(door.lock.unlockText || `Unlocked ${door.label}!`);
+        const ready = this.isDoorUnlocked(door);
+        this.callbacks.onToast(ready
+          ? (door.lock.unlockText || `Unlocked ${door.label}!`)
+          : `${door.lock.unlockText || 'Key fitted!'} Solve the remaining room puzzles to pass through.`);
         this.emitHudUpdate();
         this.saveNow();
         return;
@@ -960,17 +1037,21 @@ export class EscapeGameEngine {
 
   emitHudUpdate() {
     if (!this.state) return;
+    if (this.viewMode === 'firstPerson') {
+      this.firstPersonView.render(this.state);
+    }
     this.callbacks.onHudUpdate({
       scenarioTitle: this.state.scenario.title,
       roomName: this.state.currentRoom.name,
       difficultyName: this.state.diff.name,
+      viewMode: this.viewMode,
       progress: this.getProgressInfo(),
       timer: this.getTimerInfo(),
       inventory: this.state.inventory,
       selectedItemId: this.state.selectedItemId,
       journalCount: this.state.journal.length,
       objective: this.getObjectiveText(),
-      hasBlocks: (this.state.currentRoom.blocks || []).length > 0
+      hasBlocks: (this.state.currentRoom.blocks || []).length > 0 && this.viewMode === 'topDown'
     });
   }
 

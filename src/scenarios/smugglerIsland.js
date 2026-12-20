@@ -1,14 +1,19 @@
 /**
  * Scenario 2: Smuggler's Island Castle (Famous Five characters)
- * 4 connected rooms: Kirrin Courtyard -> Watchtower Study -> Smugglers' Tunnel -> Tide-Lock Vault
+ * 4 connected rooms · 10 varied puzzles & tricks + treats, liftables, timed tide lever, and Timmy trade.
  */
 
 import {
   createRng,
   buildDeductionLockPuzzle,
+  buildRiddlePuzzle,
+  buildTargetMathPuzzle,
   buildSequencePuzzle,
+  buildOrderLogicPuzzle,
   buildCipherPuzzle,
+  buildLatinGridPuzzle,
   buildClockPuzzle,
+  buildBalanceScalePuzzle,
   buildJigsawPuzzle
 } from '../puzzles/generator.js';
 
@@ -16,22 +21,98 @@ export function createSmugglerScenario(difficulty, seed) {
   const rng = createRng(seed ^ 0x93f2a1);
 
   const puzzles = {
+    // Room 1: Kirrin Castle Courtyard (3 puzzles)
     p_deduction: buildDeductionLockPuzzle(rng, difficulty, {
       title: 'Watchtower Brass Padlock',
       storyPrompt: 'The Watchtower iron door has a 3-digit smuggler padlock. Use pure deduction on the scratched clues to find the exact code!'
     }),
+    p_riddle_1: buildRiddlePuzzle(rng, difficulty, {
+      title: "Anne's Coastal Notebook Riddle",
+      pools: {
+        cozy: [
+          {
+            q: 'I have a tiny spinning needle that always points North, helping boats find their way home across the waves. What am I?',
+            choices: ['Compass', 'Anchor', 'Lantern', 'Bucket'],
+            answers: ['compass'],
+            hint1: 'George dropped hers right under the folded boat sail!'
+          },
+          {
+            q: 'I shine out from a tall coastal tower at night to warn ships away from hidden rocks. What am I?',
+            choices: ['Lighthouse', 'Spyglass', 'Barrel', 'Seagull'],
+            answers: ['lighthouse', 'beacon'],
+            hint1: 'It has "light" and "house" in its name!'
+          }
+        ],
+        detective: [
+          {
+            q: 'I rise and fall twice each day beneath Kirrin Castle without ever climbing a staircase, pulled silently by the moon. What am I?',
+            answers: ['tide', 'tides', 'ocean', 'sea'],
+            hint1: 'Wait for me to go low before sailing into Kirrin Cove!'
+          },
+          {
+            q: 'I have no legs, yet I can race across the cove; I roar against the cliffs, yet I have no throat. What am I?',
+            answers: ['wave', 'waves', 'sea', 'ocean'],
+            hint1: 'Surfers and rowboats ride right on top of me!'
+          }
+        ],
+        sherlock: [
+          {
+            q: 'A captain\'s boat ladder has 6 rungs, each 1 foot apart, with the bottom rung touching the sea at low tide. If the tide rises by 3 feet, how many rungs are underwater now?',
+            answers: ['1', 'one'],
+            hint1: 'Think carefully! What happens to a floating BOAT when the water rises 3 feet?',
+            hint2: 'The boat rises WITH the tide — so the bottom rung still just touches the water!'
+          },
+          {
+            q: 'Feed me air and I grow round and swift across the sea; take my wind away and I droop down quietly on the deck. What am I?',
+            answers: ['sail', 'sails'],
+            hint1: 'Boats catch the ocean breeze using me!'
+          }
+        ]
+      }
+    }),
+    p_math_1: buildTargetMathPuzzle(rng, difficulty, {
+      title: 'Spyglass Crate Coin Trick',
+      storyPrompt: 'Balance the brass pirate tokens inside the spyglass crate to hit the exact weight!',
+      tokens: '🪙'
+    }),
+
+    // Room 2: Watchtower Study (2 puzzles + Oak Barrels plate trick)
     p_sequence: buildSequencePuzzle(rng, difficulty, {
-      title: "Julian's Tide Log Chest",
+      title: "Captain's Tide Log Chest",
       storyPrompt: 'Julian spotted a clever number trick carved onto the Captain\'s chest. Find the next number in the sequence!'
     }),
+    p_order_1: buildOrderLogicPuzzle(rng, difficulty, {
+      title: 'Nautical Signal Flags',
+      storyPrompt: 'Sort the four harbor signal items on Julian\'s chart desk left-to-right (Slots 1–4) using the captain\'s clues!',
+      items: [
+        { id: 's0', name: 'Red Pennant', icon: '🚩' },
+        { id: 's1', name: 'Spyglass', icon: '🔭' },
+        { id: 's2', name: 'Sea Anchor', icon: '⚓' },
+        { id: 's3', name: 'Ship Bell', icon: '🔔' }
+      ]
+    }),
+
+    // Room 3: Smugglers' Tunnel (2 puzzles + Timmy Biscuit Trade + Timed Tide Lever)
     p_cipher: buildCipherPuzzle(rng, difficulty, {
       title: "Smuggler's Code Wheel",
       storyPrompt: 'A faded parchment in the tunnel hides the tide-gate password behind a secret letter shift!',
       words: ['KIRRIN', 'ISLAND', 'HARBOR', 'ANCHOR', 'BEACON']
     }),
+    p_latin_1: buildLatinGridPuzzle(rng, difficulty, {
+      title: 'Tunnel Lantern Logic Rack',
+      storyPrompt: 'Arrange the smugglers\' tunnel gear so every row and column has each symbol once!',
+      symbols: ['🏮', '🧭', '🗝️', '⚓']
+    }),
+
+    // Room 4: Tide-Lock Treasure Vault (3 puzzles -> Harbor Exit)
     p_clock: buildClockPuzzle(rng, difficulty, {
       title: 'High-Tide Harbor Clock',
       storyPrefix: 'Match the harbor clock to the exact high-tide minute!'
+    }),
+    p_scale: buildBalanceScalePuzzle(rng, difficulty, {
+      title: 'Treasure Gold Balance Scale',
+      symbols: ['👑', '💎', '🐚'],
+      names: ['Gold Crown', 'Sapphire Gem', 'Sea Shell']
     }),
     p_jigsaw: buildJigsawPuzzle(rng, difficulty, {
       title: 'Torn Kirrin Treasure Map',
@@ -64,12 +145,13 @@ export function createSmugglerScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'Watchtower',
+          fp: { x: 87, y: 45 },
           toRoom: 'watchtower',
           toCol: 1,
           toRow: 4,
           lock: {
-            puzzleId: 'p_deduction',
-            hintText: 'Padlocked! Crack the 3-digit Watchtower Brass Padlock (🔐) first.'
+            allPuzzles: ['p_deduction', 'p_riddle_1', 'p_math_1'],
+            hintText: 'Locked! Solve Anne\'s Riddle, the Spyglass Coin Trick, and the Watchtower Brass Padlock!'
           }
         }
       ],
@@ -78,6 +160,7 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'canvas_sail',
           col: 5,
           row: 6,
+          fp: { x: 56, y: 80 },
           name: 'Folded Boat Sail',
           icon: '⛵',
           hiddenItem: {
@@ -90,14 +173,37 @@ export function createSmugglerScenario(difficulty, seed) {
       ],
       objects: [
         {
+          id: 'obj_spyglass_math',
+          col: 2,
+          row: 6,
+          fp: { x: 17, y: 72 },
+          name: 'Spyglass Crate Trick',
+          icon: '🪙',
+          puzzleId: 'p_math_1',
+          alwaysLabel: true,
+          rewardToast: 'Coin weights balanced inside the spyglass crate!'
+        },
+        {
+          id: 'obj_anne_riddle',
+          col: 2,
+          row: 3,
+          fp: { x: 16, y: 48 },
+          name: "Anne's Coastal Riddle",
+          icon: '📓',
+          puzzleId: 'p_riddle_1',
+          alwaysLabel: true,
+          rewardToast: 'Coastal riddle solved!'
+        },
+        {
           id: 'obj_padlock_gate',
           col: 11,
           row: 3,
+          fp: { x: 86, y: 62 },
           name: 'Watchtower Padlock',
           icon: '🔐',
           puzzleId: 'p_deduction',
           alwaysLabel: true,
-          rewardToast: 'Click! The brass padlock springs open — enter the Watchtower!'
+          rewardToast: 'Click! The 3-digit brass padlock springs open!'
         }
       ],
       npcs: [
@@ -108,6 +214,7 @@ export function createSmugglerScenario(difficulty, seed) {
           portraitId: 'george',
           col: 6,
           row: 2,
+          fp: { x: 34, y: 60 },
           pitch: 440,
           trade: {
             wantsItemId: 'compass',
@@ -118,27 +225,29 @@ export function createSmugglerScenario(difficulty, seed) {
               icon: '🍪',
               desc: "Timmy's absolute favorite crunchy treat!"
             },
-            thanksText: 'My Brass Compass! You found it under the sail! Here — take this Ginger Biscuit from my pocket. Timmy is down in the Smugglers\' Tunnel and he\'ll happily trade his rusty key for it!'
+            thanksText: 'My Brass Compass! You found it under the sail! Here — take this crunchy Ginger Biscuit from my pocket. Timmy is down in the Smugglers\' Tunnel and will trade his brass winder for it!'
           },
           getDialogue: (s, { canTrade, tradeDone }) => {
             if (tradeDone) {
               return {
-                text: 'Keep that Ginger Biscuit safe for Timmy! Crack the Watchtower Padlock (🔐) to head inside.'
+                text: 'Keep that Ginger Biscuit safe for Timmy! Once all 3 Courtyard mysteries are solved, head right into the Watchtower!'
               };
             }
             if (canTrade) {
               return {
-                text: 'Hey — you found my Brass Compass! Want to swap it for a crunchy Ginger Biscuit for Timmy?'
+                text: 'Hey — you found my Brass Compass! Swap it for a crunchy Ginger Biscuit for Timmy?'
               };
             }
             return {
-              text: 'Welcome to Kirrin Island! The tide gate jammed while we were exploring the old castle. If you spot my Brass Compass under that folded boat sail, bring it to me!'
+              text: 'Welcome to Kirrin Island! Look under that Folded Boat Sail for my Brass Compass, and solve all 3 Courtyard puzzles (Spyglass Crate, Anne\'s Riddle & the Brass Padlock) to open the Watchtower!'
             };
           },
           getHint: (s) => {
-            if (!s.flags.has('traded_george')) return 'Lift the Folded Boat Sail (⛵) near the bottom of the courtyard to find my Brass Compass!';
-            if (!s.solvedPuzzles.has('p_deduction')) return 'Walk up to the Watchtower Padlock (🔐) on the right and use the clue rows to deduce the 3-digit code!';
-            return 'Head east into the Watchtower Study — Julian is waiting there!';
+            if (!s.flags.has('traded_george')) return 'Lift the Folded Boat Sail (⛵) in the foreground to find my Brass Compass!';
+            if (!s.solvedPuzzles.has('p_math_1')) return 'Try the Spyglass Crate Coin Trick (🪙) on the lower left!';
+            if (!s.solvedPuzzles.has('p_riddle_1')) return 'Solve Anne\'s Coastal Riddle (📓) on the left!';
+            if (!s.solvedPuzzles.has('p_deduction')) return 'Crack the 3-digit Watchtower Padlock (🔐) on the right door!';
+            return 'Enter the Watchtower door on the right!';
           }
         },
         {
@@ -148,11 +257,12 @@ export function createSmugglerScenario(difficulty, seed) {
           portraitId: 'anne',
           col: 2,
           row: 2,
+          fp: { x: 48, y: 46 },
           pitch: 540,
           getDialogue: () => ({
-            text: 'I packed sandwiches and kept our clue list tidy! Remember: in every padlock riddle, start with the row that says "Nothing is correct" to cross out wrong digits right away!'
+            text: 'I packed ginger beer, sandwiches, and kept our clue list tidy! Remember: in every padlock riddle, start with the row that says "Nothing is correct" to cross out wrong digits right away!'
           }),
-          getHint: () => 'Always inspect rugs, sails, and baskets — smugglers love hiding notes underneath!'
+          getHint: () => 'Check every puzzle on the courtyard stones and lift the folded boat sail!'
         }
       ]
     },
@@ -177,7 +287,10 @@ export function createSmugglerScenario(difficulty, seed) {
         { id: 'plate_b2', col: 8, row: 6, icon: '⚓' }
       ],
       platesFlag: 'smuggler_barrels_set',
-      platesRewardToast: 'RUMBLE! Both smuggler barrels lock down — the Secret Tunnel door opens to the south!',
+      platesStationName: 'Align Oak Barrels',
+      platesFp: { x: 16, y: 74 },
+      platesPrompt: 'Slide both heavy Oak Barrels (🛢️) onto the two Anchor Floor Plates (⚓) to unlatch the secret tunnel!',
+      platesRewardToast: 'RUMBLE! Both smuggler barrels lock down!',
       blocks: [
         { id: 'barrel_1', name: 'Oak Barrel', icon: '🛢️', style: 'barrel', col: 4, row: 2 },
         { id: 'barrel_2', name: 'Oak Barrel', icon: '🛢️', style: 'barrel', col: 9, row: 2 }
@@ -187,7 +300,8 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'tower_to_court',
           col: 0,
           row: 4,
-          label: 'Courtyard',
+          label: '← Courtyard',
+          fp: { x: 10, y: 44 },
           toRoom: 'courtyard',
           toCol: 12,
           toRow: 4
@@ -197,25 +311,39 @@ export function createSmugglerScenario(difficulty, seed) {
           col: 7,
           row: 8,
           label: 'Smugglers Tunnel',
+          fp: { x: 61, y: 48 },
           toRoom: 'tunnel',
           toCol: 7,
           toRow: 1,
           lock: {
             flag: 'smuggler_barrels_set',
-            hintText: 'Hidden hatch is shut! Push both Oak Barrels (🛢️) onto the two anchor floor plates (⚓)!'
+            allPuzzles: ['p_sequence', 'p_order_1'],
+            hintText: 'Trapdoor shut! Align both Oak Barrels onto the anchor plates AND solve the Nautical Flags & Tide Chest!'
           }
         }
       ],
       objects: [
         {
+          id: 'obj_flag_order',
+          col: 3,
+          row: 4,
+          fp: { x: 30, y: 62 },
+          name: 'Nautical Chart Desk',
+          icon: '🚩',
+          puzzleId: 'p_order_1',
+          alwaysLabel: true,
+          rewardToast: 'Signal flags sorted cleanly!'
+        },
+        {
           id: 'obj_tide_chest',
           col: 11,
           row: 4,
+          fp: { x: 84, y: 72 },
           name: "Captain's Tide Chest",
           icon: '🧰',
           puzzleId: 'p_sequence',
           alwaysLabel: true,
-          rewardToast: 'The tide chest pops open — you logged the secret tide seal!'
+          rewardToast: 'The tide chest pops open!'
         }
       ],
       npcs: [
@@ -226,21 +354,23 @@ export function createSmugglerScenario(difficulty, seed) {
           portraitId: 'julian',
           col: 2,
           row: 2,
+          fp: { x: 45, y: 62 },
           pitch: 330,
           getDialogue: (s) => {
-            if (s.flags.has('smuggler_barrels_set')) {
+            if (s.flags.has('smuggler_barrels_set') && s.solvedPuzzles.has('p_sequence') && s.solvedPuzzles.has('p_order_1')) {
               return {
-                text: 'Smart work with those heavy barrels! Climb down the south passage into the Smugglers\' Tunnel — Dick and Timmy went ahead with lanterns!'
+                text: 'Grand teamwork! Step through the wooden archway into the Smugglers\' Tunnel — Dick and Timmy went ahead with lanterns!'
               };
             }
             return {
-              text: 'Good to see you! Look at those two anchor plates near the south wall — if we push both Oak Barrels onto them, the trapdoor to the Smugglers\' Tunnel will slide right open. And crack that Captain\'s Tide Chest too!'
+              text: 'Good to see you! Solve the Nautical Chart Desk (🚩), crack the Captain\'s Tide Chest (🧰), and align both Oak Barrels (🛢️) onto the Anchor Plates to open the tunnel!'
             };
           },
           getHint: (s) => {
-            if (!s.solvedPuzzles.has('p_sequence')) return 'Check the Captain\'s Tide Chest (🧰) on the right wall for a number pattern trick!';
-            if (!s.flags.has('smuggler_barrels_set')) return 'Push the two Oak Barrels (🛢️) down onto the two anchor floor plates (⚓) at the bottom!';
-            return 'Head south into the Smugglers\' Tunnel!';
+            if (!s.solvedPuzzles.has('p_order_1')) return 'Check the Nautical Chart Desk (🚩) on the left for a logic lineup!';
+            if (!s.solvedPuzzles.has('p_sequence')) return 'Crack the Captain\'s Tide Chest (🧰) on the right for a number pattern trick!';
+            if (!s.flags.has('smuggler_barrels_set')) return 'Align both Oak Barrels (🛢️) onto the Anchor Floor Plates!';
+            return 'Head through the center doorway into the Smugglers\' Tunnel!';
           }
         }
       ]
@@ -265,9 +395,10 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'sw_harbor_gate',
           col: 10,
           row: 6,
+          fp: { x: 85, y: 50 },
           name: 'Timed Tide Lever',
           timed: true,
-          message: 'Splash! The iron Tide-Lock grate lifts — sprint east into the Vault before it drops!'
+          message: 'Splash! The iron Tide-Lock grate lifts — enter the Vault arch before it drops!'
         }
       ],
       doors: [
@@ -275,7 +406,8 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'tunnel_to_tower',
           col: 7,
           row: 0,
-          label: 'Watchtower',
+          label: '← Watchtower',
+          fp: { x: 14, y: 84 },
           toRoom: 'watchtower',
           toCol: 7,
           toRow: 7
@@ -285,12 +417,14 @@ export function createSmugglerScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'Tide-Lock Vault',
+          fp: { x: 50, y: 48 },
           toRoom: 'vault',
           toCol: 1,
           toRow: 4,
           lock: {
             switchId: 'sw_harbor_gate',
-            hintText: 'Rusty sea-gate! Pull the Timed Tide Lever (🎚️) below and dash east through before it closes!'
+            allPuzzles: ['p_cipher', 'p_latin_1'],
+            hintText: 'Rusty sea-gate! Solve the Code Wheel & Lantern Rack first, then pull the Timed Tide Lever!'
           }
         }
       ],
@@ -299,11 +433,23 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'obj_smuggler_cipher',
           col: 2,
           row: 4,
+          fp: { x: 15, y: 58 },
           name: 'Smuggler Code Wheel',
           icon: '📜',
           puzzleId: 'p_cipher',
           alwaysLabel: true,
           rewardToast: 'Secret smuggler password decoded!'
+        },
+        {
+          id: 'obj_tunnel_grid',
+          col: 2,
+          row: 6,
+          fp: { x: 28, y: 74 },
+          name: 'Lantern Logic Rack',
+          icon: '🏮',
+          puzzleId: 'p_latin_1',
+          alwaysLabel: true,
+          rewardToast: 'Tunnel lanterns organized with zero repeats!'
         }
       ],
       npcs: [
@@ -315,6 +461,7 @@ export function createSmugglerScenario(difficulty, seed) {
           voice: 'dog_low',
           col: 5,
           row: 6,
+          fp: { x: 42, y: 72 },
           trade: {
             wantsItemId: 'ginger_biscuit',
             wantsLabel: '🍪 Ginger Biscuit',
@@ -327,15 +474,11 @@ export function createSmugglerScenario(difficulty, seed) {
             thanksText: 'WOOF! WOOF! *Cronch!* Timmy wags his tail furiously and drops a shiny Harbor Clock Winder right at your feet!'
           },
           getDialogue: (s, { canTrade, tradeDone }) => {
-            if (tradeDone) {
-              return { text: 'Woof! *Happy tail wags!* Timmy points his nose eagerly toward the east Tide-Lock Vault!' };
-            }
-            if (canTrade) {
-              return { text: 'Woof! Arf! Timmy smells a Ginger Biscuit in your satchel and holds up a shiny brass Clock Winder!' };
-            }
-            return { text: 'Woof! Timmy is guarding a shiny Harbor Clock Winder. Maybe George back in the Courtyard has a Ginger Biscuit for him!' };
+            if (tradeDone) return { text: 'Woof! *Happy tail wags!* Timmy points eagerly toward the Tide-Lock Vault!' };
+            if (canTrade) return { text: 'Woof! Arf! Timmy smells a Ginger Biscuit in your satchel and holds up a shiny brass Clock Winder!' };
+            return { text: 'Woof! Timmy is guarding a shiny Harbor Clock Winder. Maybe George in the Courtyard has a Ginger Biscuit for him!' };
           },
-          getHint: () => 'Woof! (Translation: Find George\'s Compass under the courtyard sail to earn a Ginger Biscuit for Timmy!)'
+          getHint: () => 'Woof! (Find George\'s Compass under the Courtyard sail to earn a Ginger Biscuit for Timmy!)'
         },
         {
           id: 'dick',
@@ -344,14 +487,16 @@ export function createSmugglerScenario(difficulty, seed) {
           portraitId: 'dick',
           col: 9,
           row: 3,
+          fp: { x: 67, y: 66 },
           pitch: 390,
           getDialogue: () => ({
-            text: 'Spooky echoes down here, eh? Decode that Smuggler Code Wheel on the left wall, trade with Timmy, then pull the Timed Tide Lever below and race east into the Vault!'
+            text: 'Spooky echoes down here, eh? Crack the Smuggler Code Wheel (📜) and the Lantern Logic Rack (🏮), trade with Timmy, then pull the Timed Tide Lever on the right pillar and dash through the sea-gate!'
           }),
           getHint: (s) => {
-            if (!s.solvedPuzzles.has('p_cipher')) return 'Inspect the Smuggler Code Wheel (📜) on the west wall to crack the cipher!';
+            if (!s.solvedPuzzles.has('p_cipher')) return 'Inspect the Smuggler Code Wheel (📜) on the crate to the left!';
+            if (!s.solvedPuzzles.has('p_latin_1')) return 'Solve the Lantern Logic Rack (🏮) below the code wheel!';
             if (!s.flags.has('traded_timmy')) return 'Trade a Ginger Biscuit with Timmy for the Harbor Clock Winder!';
-            return 'Pull the Timed Tide Lever (🎚️) on the lower-right and dash east into the Tide-Lock Vault!';
+            return 'Pull the Timed Tide Lever (🎚️) on the right pillar and enter the Tide-Lock Vault!';
           }
         }
       ]
@@ -377,7 +522,8 @@ export function createSmugglerScenario(difficulty, seed) {
           id: 'vault_to_tunnel',
           col: 0,
           row: 4,
-          label: 'Tunnel',
+          label: '← Tunnel',
+          fp: { x: 10, y: 84 },
           toRoom: 'tunnel',
           toCol: 12,
           toRow: 4
@@ -387,18 +533,20 @@ export function createSmugglerScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'HARBOR EXIT',
+          fp: { x: 85, y: 48 },
           isExit: true,
           lock: {
-            allPuzzles: ['p_deduction', 'p_sequence', 'p_cipher', 'p_clock', 'p_jigsaw'],
-            hintText: 'The Harbor Sea-Gate needs all 5 island puzzles solved before it swings open!'
+            allPuzzles: Object.keys(puzzles),
+            hintText: 'The Harbor Sea-Gate opens once all 10 Kirrin Island mysteries are solved!'
           }
         }
       ],
       objects: [
         {
           id: 'obj_harbor_clock',
-          col: 7,
+          col: 4,
           row: 2,
+          fp: { x: 15, y: 40 },
           name: 'High-Tide Clock',
           icon: '🕰️',
           requiresItem: 'clock_key',
@@ -409,14 +557,26 @@ export function createSmugglerScenario(difficulty, seed) {
           rewardToast: 'The Harbor Clock chimes — the tide bolts slide back!'
         },
         {
-          id: 'obj_map_jigsaw',
-          col: 7,
+          id: 'obj_treasure_scale',
+          col: 4,
           row: 6,
+          fp: { x: 33, y: 54 },
+          name: 'Treasure Gold Scale',
+          icon: '⚖️',
+          puzzleId: 'p_scale',
+          alwaysLabel: true,
+          rewardToast: 'Smuggler treasure weighed cleanly!'
+        },
+        {
+          id: 'obj_map_jigsaw',
+          col: 8,
+          row: 6,
+          fp: { x: 50, y: 38 },
           name: 'Torn Treasure Map',
           icon: '🗺️',
           puzzleId: 'p_jigsaw',
           alwaysLabel: true,
-          rewardToast: 'Kirrin Island Treasure Map restored! The Harbor Exit shines with sunlight!'
+          rewardToast: 'Kirrin Island Treasure Map restored!'
         }
       ],
       npcs: []
@@ -426,23 +586,30 @@ export function createSmugglerScenario(difficulty, seed) {
   return {
     id: 'smuggler',
     title: "Smuggler's Island Castle",
-    subtitle: 'Famous Five Characters · 4 Rooms',
+    subtitle: 'Famous Five Characters · 4 Rooms · 10 Puzzles',
     theme: 'smuggler',
     seed,
     startRoomId: 'courtyard',
     castNames: ['George', 'Julian', 'Anne', 'Dick', 'Timmy'],
-    description: 'Join George, Julian, Anne, Dick, and Timmy on Kirrin Island! Crack logic padlocks, slide smuggler barrels, decode harbor ciphers, and restore the torn treasure map.',
-    introJournal: 'The old tide-lock gate on Kirrin Island jammed shut! Help the Famous Five solve all 5 island mysteries across the Courtyard, Watchtower, Smugglers\' Tunnel, and Vault.',
-    endingStory: 'The heavy harbor gate creaks wide to sparkling blue waves! George, Julian, Anne, Dick, and a wildly barking Timmy hoist the Kirrin Tide Compass and cheer for your brilliant detective work!',
+    description: 'Join George, Julian, Anne, Dick & Timmy on Kirrin Island! Crack logic padlocks, solve coastal riddles, decode ciphers, weigh treasure, and restore the map.',
+    introJournal: 'The old tide-lock gate on Kirrin Island jammed shut! Solve all 10 island mysteries across the Courtyard, Watchtower, Smugglers\' Tunnel, and Vault.',
+    endingStory: 'The heavy harbor gate creaks wide to sparkling blue waves! George, Julian, Anne, Dick, and a wildly barking Timmy hoist the Kirrin Tide Compass and cheer!',
     puzzles,
     rooms,
     getObjective: (s) => {
-      if (!s.flags.has('traded_george')) return 'Find George\'s Brass Compass under the Courtyard sail & crack the Watchtower Padlock!';
-      if (!s.solvedPuzzles.has('p_deduction')) return 'Crack the 3-digit Watchtower Brass Padlock in the Courtyard.';
-      if (!s.flags.has('smuggler_barrels_set')) return 'Push both Oak Barrels onto the anchor plates & solve the Tide Chest in the Watchtower!';
-      if (!s.flags.has('traded_timmy')) return 'Give Timmy the Ginger Biscuit in the Tunnel & decode the Smuggler Code Wheel!';
-      if (s.solvedPuzzles.size < 5) return 'Pull the Timed Tide Lever to enter the Vault, wind the Tide Clock, and restore the Map!';
-      return 'All 5 mysteries solved! Walk out the shining Harbor Exit!';
+      if (!['p_deduction', 'p_riddle_1', 'p_math_1'].every((id) => s.solvedPuzzles.has(id))) {
+        return 'Solve Anne\'s Riddle, the Spyglass Coin Trick & the Watchtower Padlock in the Courtyard!';
+      }
+      if (!s.flags.has('smuggler_barrels_set') || !['p_sequence', 'p_order_1'].every((id) => s.solvedPuzzles.has(id))) {
+        return 'Align both Oak Barrels & solve the Nautical Flags and Tide Chest in the Watchtower!';
+      }
+      if (!s.flags.has('traded_timmy') || !['p_cipher', 'p_latin_1'].every((id) => s.solvedPuzzles.has(id))) {
+        return 'Give Timmy the Ginger Biscuit & solve the Code Wheel and Lantern Rack in the Tunnel!';
+      }
+      if (s.solvedPuzzles.size < Object.keys(puzzles).length) {
+        return 'Wind the High-Tide Clock, weigh the Treasure Scale & restore the Kirrin Map in the Vault!';
+      }
+      return 'All 10 island mysteries solved! Escape through the shining Harbor Exit!';
     }
   };
 }

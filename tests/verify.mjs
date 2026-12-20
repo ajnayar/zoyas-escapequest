@@ -15,7 +15,7 @@ const DIFFS = ['cozy', 'detective', 'sherlock'];
 function verifyScenario(scenarioId, difficulty, seed, customFriends) {
   const sc = buildScenario(scenarioId, difficulty, seed, customFriends);
   assert.equal(sc.rooms.length, 4, `${scenarioId}: expected 4 rooms`);
-  assert.equal(Object.keys(sc.puzzles).length, 5, `${scenarioId}: expected 5 puzzles`);
+  assert.ok(Object.keys(sc.puzzles).length >= 10, `${scenarioId}: expected >= 10 puzzles, got ${Object.keys(sc.puzzles).length}`);
 
   const roomMap = new Map(sc.rooms.map((r) => [r.id, r]));
   assert.ok(roomMap.has(sc.startRoomId), `${scenarioId}: invalid startRoomId`);
@@ -31,16 +31,19 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
 
     // Check no solid overlaps (objects, npcs, switches, blocks)
     const occupied = new Set();
-    const mark = (c, r, label) => {
+    const mark = (c, r, label, fp) => {
       const k = `${c},${r}`;
       assert.ok(!isWall(c, r), `${scenarioId}/${room.id}: ${label} is inside wall at ${k}`);
       assert.ok(!occupied.has(k), `${scenarioId}/${room.id}: overlap at ${k} (${label})`);
       occupied.add(k);
+      if (fp) {
+        assert.ok(fp.x >= 5 && fp.x <= 95 && fp.y >= 10 && fp.y <= 92, `${scenarioId}/${room.id}: invalid fp coords on ${label}`);
+      }
     };
 
-    for (const obj of room.objects || []) mark(obj.col, obj.row, `obj:${obj.id}`);
-    for (const npc of room.npcs || []) mark(npc.col, npc.row, `npc:${npc.id}`);
-    for (const sw of room.switches || []) mark(sw.col, sw.row, `sw:${sw.id}`);
+    for (const obj of room.objects || []) mark(obj.col, obj.row, `obj:${obj.id}`, obj.fp);
+    for (const npc of room.npcs || []) mark(npc.col, npc.row, `npc:${npc.id}`, npc.fp);
+    for (const sw of room.switches || []) mark(sw.col, sw.row, `sw:${sw.id}`, sw.fp);
     for (const blk of room.blocks || []) mark(blk.col, blk.row, `blk:${blk.id}`);
     for (const lift of room.liftables || []) {
       assert.ok(!isWall(lift.col, lift.row), `${scenarioId}/${room.id}: liftable ${lift.id} is inside wall`);
@@ -53,7 +56,6 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
         assert.ok(dest, `${scenarioId}/${room.id}: missing target room ${door.toRoom}`);
         assert.ok(dest.layout[door.toRow][door.toCol] !== '#', `${scenarioId}/${room.id}: door ${door.id} lands in wall`);
       }
-      // Verify player can reach adjacent to door from spawn (ignoring blocks)
       const path = findPath(14, 9, room.spawn.col, room.spawn.row, door.col, door.row, (c, r) => {
         if (c === door.col && r === door.row) return true;
         return !isWall(c, r) && !occupied.has(`${c},${r}`);
@@ -61,7 +63,6 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
       assert.ok(path.length > 0, `${scenarioId}/${room.id}: cannot pathfind from spawn to door ${door.id}`);
     }
 
-    // Verify every plate is walkable
     for (const p of room.plates || []) {
       assert.ok(!isWall(p.col, p.row), `${scenarioId}/${room.id}: plate ${p.id} inside wall`);
     }
@@ -88,7 +89,6 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
       assert.equal(puz.solution[0][0] + puz.solution[1][1] + puz.solution[2][2], s);
       assert.equal(puz.solution[0][2] + puz.solution[1][1] + puz.solution[2][0], s);
     } else if (puz.type === 'switchboard') {
-      // Simulate applying solutionSwitches to initialLamps -> MUST yield all true!
       const lamps = [...puz.initialLamps];
       for (const swIdx of puz.solutionSwitches) {
         for (const li of puz.wiring[swIdx]) lamps[li] = !lamps[li];
@@ -100,6 +100,18 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
     } else if (puz.type === 'jigsaw') {
       assert.equal(puz.initialOrder.length, puz.gridSize * puz.gridSize);
       assert.ok(!puz.initialOrder.every((v, i) => v === i), `${scenarioId}/${pid}: jigsaw already solved`);
+    } else if (puz.type === 'targetMath') {
+      assert.equal(puz.cards.length, 4);
+      assert.ok(Number.isFinite(puz.target));
+    } else if (puz.type === 'orderLogic') {
+      assert.equal(puz.targetOrder.length, 4);
+      assert.ok(!puz.initialOrder.every((v, i) => v === puz.targetOrder[i]), `${scenarioId}/${pid}: orderLogic already solved`);
+    } else if (puz.type === 'latinGrid') {
+      const n = puz.size;
+      for (let i = 0; i < n; i++) {
+        assert.equal(new Set(puz.solution[i]).size, n, `${scenarioId}/${pid}: invalid latin row`);
+        assert.equal(new Set(puz.solution.map((r) => r[i])).size, n, `${scenarioId}/${pid}: invalid latin col`);
+      }
     }
   }
 }

@@ -594,3 +594,215 @@ export function buildJigsawPuzzle(rng, difficulty, config) {
     ]
   };
 }
+
+/* ==================== 10. TARGET NUMBER MATH TRICK ==================== */
+export function buildTargetMathPuzzle(rng, difficulty, config) {
+  const tokens = config.tokens || '🪙';
+
+  if (difficulty === 'cozy') {
+    const picked = [randInt(rng, 2, 7), randInt(rng, 3, 9), randInt(rng, 4, 10)];
+    const decoy = randInt(rng, 2, 11);
+    const cards = shuffle(rng, [...picked, decoy]);
+    const target = picked[0] + picked[1] + picked[2];
+    return {
+      type: 'targetMath',
+      badge: 'Math Trick Lock',
+      title: config.title,
+      prompt: `${config.storyPrompt || 'Pick exactly 3 enchanted tokens'} (${tokens}) that ADD UP to ${target}!`,
+      mode: 'sum3',
+      cards,
+      target,
+      hints: [
+        `Try adding the largest card first, then see how much more you need to reach ${target}!`,
+        `One of the 3 winning cards is ${picked[0]}.`
+      ]
+    };
+  }
+
+  if (difficulty === 'detective') {
+    const a = randInt(rng, 4, 12);
+    const b = randInt(rng, 3, 11);
+    const c = randInt(rng, 1, Math.min(8, a + b - 2));
+    const d = randInt(rng, 2, 10);
+    const target = a + b - c;
+    const cards = shuffle(rng, [a, b, c, d]);
+    return {
+      type: 'targetMath',
+      badge: 'Number Expression Trick',
+      title: config.title,
+      prompt: `${config.storyPrompt || 'Arrange 3 different cards'} into [Card 1] + [Card 2] − [Card 3] so the result equals ${target}!`,
+      mode: 'exprAddSub',
+      cards,
+      target,
+      hints: [
+        `Put two larger numbers in the first two slots (adding together), then subtract a smaller third card.`,
+        `Try ${a} + ${b} − ${c}!`
+      ]
+    };
+  }
+
+  // Sherlock Holmes: (A × B) + C or (A × B) − C
+  const a = randInt(rng, 3, 7);
+  const b = randInt(rng, 3, 8);
+  const c = randInt(rng, 2, 9);
+  const d = randInt(rng, 2, 9);
+  const usePlus = rng() > 0.4;
+  const target = usePlus ? a * b + c : a * b - c;
+  const cards = shuffle(rng, [a, b, c, d]);
+  return {
+    type: 'targetMath',
+    badge: 'Sherlock Arithmetic Trick',
+    title: config.title,
+    prompt: `${config.storyPrompt || 'Use 3 different cards'} in ([Card 1] × [Card 2]) ${usePlus ? '+' : '−'} [Card 3] to hit exactly ${target}!`,
+    mode: usePlus ? 'exprMulAdd' : 'exprMulSub',
+    cards,
+    target,
+    hints: [
+      `Find two cards whose product is close to ${target}, then ${usePlus ? 'add' : 'subtract'} one remaining card!`,
+      `Multiply ${a} × ${b} = ${a * b}, then ${usePlus ? `+ ${c}` : `− ${c}`}!`
+    ]
+  };
+}
+
+/* ==================== 11. LOGIC LINEUP ORDERING ==================== */
+function getPermutations(n) {
+  const res = [];
+  const arr = Array.from({ length: n }, (_, i) => i);
+  const perm = (k) => {
+    if (k === n) {
+      res.push([...arr]);
+      return;
+    }
+    for (let i = k; i < n; i++) {
+      [arr[k], arr[i]] = [arr[i], arr[k]];
+      perm(k + 1);
+      [arr[k], arr[i]] = [arr[i], arr[k]];
+    }
+  };
+  perm(0);
+  return res;
+}
+
+export function buildOrderLogicPuzzle(rng, difficulty, config) {
+  const pool = config.items || [
+    { id: 'i0', name: 'Ruby Potion', icon: '🧪' },
+    { id: 'i1', name: 'Star Compass', icon: '🧭' },
+    { id: 'i2', name: 'Owl Feather', icon: '🪶' },
+    { id: 'i3', name: 'Brass Key', icon: '🗝️' }
+  ];
+  const items = pool.slice(0, 4);
+  const targetOrder = shuffle(rng, [0, 1, 2, 3]); // targetOrder[slot] = itemIndex
+  const posOf = (itemIdx, ord) => ord.indexOf(itemIdx);
+
+  const [A, B, C, D] = targetOrder; // A=slot0, B=slot1, C=slot2, D=slot3
+
+  // Candidate deductive clue generators verified against all 24 permutations for uniqueness!
+  const allClues = [
+    {
+      text: `${items[A].icon} ${items[A].name} sits somewhere to the LEFT of ${items[C].icon} ${items[C].name}.`,
+      test: (ord) => posOf(A, ord) < posOf(C, ord)
+    },
+    {
+      text: `${items[B].icon} ${items[B].name} sits immediately to the RIGHT of ${items[A].icon} ${items[A].name}.`,
+      test: (ord) => posOf(B, ord) === posOf(A, ord) + 1
+    },
+    {
+      text: `${items[D].icon} ${items[D].name} sits somewhere to the RIGHT of ${items[B].icon} ${items[B].name}.`,
+      test: (ord) => posOf(D, ord) > posOf(B, ord)
+    },
+    {
+      text: `${items[C].icon} ${items[C].name} is NOT at either end (not Slot 1 or Slot 4).`,
+      test: (ord) => posOf(C, ord) !== 0 && posOf(C, ord) !== 3
+    },
+    {
+      text: `There is at least one item between ${items[A].icon} ${items[A].name} and ${items[D].icon} ${items[D].name}.`,
+      test: (ord) => Math.abs(posOf(A, ord) - posOf(D, ord)) >= 2
+    },
+    {
+      text: `${items[C].icon} ${items[C].name} sits immediately to the LEFT of ${items[D].icon} ${items[D].name}.`,
+      test: (ord) => posOf(C, ord) + 1 === posOf(D, ord)
+    }
+  ];
+
+  // For Cozy, make clues extra direct; for Detective/Sherlock use pure relational clues
+  let chosenClues;
+  if (difficulty === 'cozy') {
+    chosenClues = [
+      {
+        text: `${items[A].icon} ${items[A].name} is in Slot 1 (far left).`,
+        test: (ord) => posOf(A, ord) === 0
+      },
+      allClues[1],
+      allClues[5]
+    ];
+  } else {
+    chosenClues = [allClues[1], allClues[5], allClues[0]];
+    const allPerms = getPermutations(4);
+    const matches = allPerms.filter((ord) => chosenClues.every((cl) => cl.test(ord)));
+    if (matches.length !== 1) {
+      chosenClues.push(allClues[3]);
+    }
+  }
+
+  let initialOrder = shuffle(rng, [0, 1, 2, 3]);
+  if (initialOrder.every((v, idx) => v === targetOrder[idx])) {
+    [initialOrder[0], initialOrder[1]] = [initialOrder[1], initialOrder[0]];
+  }
+
+  return {
+    type: 'orderLogic',
+    badge: 'Logic Lineup Deduction',
+    title: config.title,
+    prompt: config.storyPrompt || 'Tap two items to swap them until all 4 sit in the exact order described by the clues!',
+    items,
+    clues: chosenClues.map((c) => c.text),
+    targetOrder,
+    initialOrder,
+    hints: [
+      `Read the clues together: look for pairs that must sit directly next to each other first!`,
+      `Slot 1 starts with ${items[A].icon} ${items[A].name} and Slot 4 ends with ${items[D].icon} ${items[D].name}.`
+    ]
+  };
+}
+
+/* ==================== 12. LATIN-SQUARE LOGIC GRID ==================== */
+export function buildLatinGridPuzzle(rng, difficulty, config) {
+  const size = difficulty === 'cozy' ? 3 : 4;
+  const symbolPool = config.symbols || ['🧪', '💎', '🪶', '🦉'];
+  const symbols = shuffle(rng, symbolPool).slice(0, size);
+
+  // Build valid Latin square via cyclic shift + row/col shuffle
+  let grid = Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => (r + c) % size)
+  );
+
+  // Permute rows & cols independently (preserves Latin property!)
+  const rowPerm = shuffle(rng, Array.from({ length: size }, (_, i) => i));
+  const colPerm = shuffle(rng, Array.from({ length: size }, (_, i) => i));
+  grid = rowPerm.map((r) => colPerm.map((c) => grid[r][c]));
+
+  // Pick fixed (given) cells so the puzzle is clear and fun
+  const allCoords = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) allCoords.push([r, c]);
+  }
+  const givenCount = difficulty === 'cozy' ? 4 : (difficulty === 'detective' ? 7 : 6);
+  const givens = shuffle(rng, allCoords).slice(0, givenCount);
+  const givenSet = new Set(givens.map(([r, c]) => `${r},${c}`));
+
+  return {
+    type: 'latinGrid',
+    badge: `${size}×${size} Logic Grid`,
+    title: config.title,
+    prompt: `${config.storyPrefix || 'Fill the logic grid!'} Tap blank tiles to cycle symbols so EVERY row and EVERY column contains each symbol (${symbols.join(' ')}) exactly once!`,
+    size,
+    symbols,
+    solution: grid,
+    givenKeys: [...givenSet],
+    hints: [
+      `Find a row or column that already has ${size - 1} symbols — only one symbol is missing there!`,
+      `Locked tiles cannot be changed. Every row and column must have zero duplicates.`
+    ]
+  };
+}
+

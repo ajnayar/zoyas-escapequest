@@ -34,6 +34,7 @@ function createInitialData() {
       sfx: true,
       music: false,
       darkMode: false,
+      viewMode: 'firstPerson',
       showDpad: null // null = auto-detect touch device
     },
     profiles: [zoya]
@@ -65,7 +66,7 @@ class ProfileStore {
       if (!parsed.profiles.some((p) => p.id === parsed.activeProfileId)) {
         parsed.activeProfileId = parsed.profiles[0].id;
       }
-      parsed.settings = { sfx: true, music: false, darkMode: false, showDpad: null, ...(parsed.settings || {}) };
+      parsed.settings = { sfx: true, music: false, darkMode: false, viewMode: 'firstPerson', showDpad: null, ...(parsed.settings || {}) };
       return parsed;
     } catch {
       return createInitialData();
