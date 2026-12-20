@@ -1,0 +1,748 @@
+/**
+ * Interactive Tactile Puzzle Modal Controller.
+ * Renders all 9 puzzle types inside the native <dialog id="dialog-puzzle">
+ * with progressive hints, crisp sound feedback, and bespoke jigsaw paintings.
+ */
+
+import { sound } from '../audio/sound.js';
+
+export class PuzzleModalController {
+  constructor() {
+    this.dialog = document.getElementById('dialog-puzzle');
+    this.badgeEl = document.getElementById('puzzle-badge');
+    this.titleEl = document.getElementById('puzzle-title');
+    this.promptEl = document.getElementById('puzzle-prompt');
+    this.hintBtn = document.getElementById('puzzle-hint-btn');
+    this.hintBox = document.getElementById('puzzle-hint-box');
+    this.stageEl = document.getElementById('puzzle-stage');
+    this.feedbackEl = document.getElementById('puzzle-feedback');
+    this.closeBtn = document.getElementById('puzzle-close-btn');
+
+    this.currentPuzzle = null;
+    this.hintStep = 0;
+    this.onSolved = null;
+    this.onClosed = null;
+
+    this.closeBtn.addEventListener('click', () => this.close(false));
+    this.dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      this.close(false);
+    });
+    this.hintBtn.addEventListener('click', () => this.revealNextHint());
+  }
+
+  open(puzzle, onSolved, onClosed) {
+    this.currentPuzzle = puzzle;
+    this.hintStep = 0;
+    this.onSolved = onSolved;
+    this.onClosed = onClosed;
+
+    this.badgeEl.textContent = puzzle.badge || 'Puzzle';
+    this.titleEl.textContent = puzzle.title || 'Mystery Lock';
+    this.promptEl.textContent = puzzle.prompt || '';
+    this.hintBox.hidden = true;
+    this.hintBox.textContent = '';
+    this.hintBtn.disabled = !puzzle.hints || puzzle.hints.length === 0;
+    this.hintBtn.textContent = '💡 Hint';
+    this.setFeedback('');
+    this.stageEl.innerHTML = '';
+
+    this.renderPuzzleBody(puzzle);
+
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+    }
+  }
+
+  close(solved = false) {
+    if (this.dialog.open) {
+      this.dialog.close();
+    }
+    const cbSolved = this.onSolved;
+    const cbClosed = this.onClosed;
+    const hintsUsed = this.hintStep;
+    this.currentPuzzle = null;
+    this.onSolved = null;
+    this.onClosed = null;
+
+    if (solved && cbSolved) {
+      cbSolved(hintsUsed);
+    } else if (!solved && cbClosed) {
+      cbClosed();
+    }
+  }
+
+  revealNextHint() {
+    if (!this.currentPuzzle?.hints?.length) return;
+    const idx = Math.min(this.hintStep, this.currentPuzzle.hints.length - 1);
+    this.hintStep = Math.min(this.hintStep + 1, this.currentPuzzle.hints.length);
+    this.hintBox.hidden = false;
+    this.hintBox.textContent = `💡 Hint ${this.hintStep}: ${this.currentPuzzle.hints[idx]}`;
+    sound.playTalk(540);
+    if (this.hintStep >= this.currentPuzzle.hints.length) {
+      this.hintBtn.textContent = '💡 All Hints Shown';
+      this.hintBtn.disabled = true;
+    } else {
+      this.hintBtn.textContent = `💡 Hint (${this.hintStep}/${this.currentPuzzle.hints.length})`;
+    }
+  }
+
+  setFeedback(text, kind = '') {
+    this.feedbackEl.textContent = text;
+    this.feedbackEl.className = 'puzzle-feedback' + (kind ? ` is-${kind}` : '');
+  }
+
+  triggerWin(message = 'Brilliant deduction! Mechanism unlocked!') {
+    this.setFeedback(`✨ ${message}`, 'success');
+    sound.playSolved();
+    window.setTimeout(() => this.close(true), 680);
+  }
+
+  triggerWrong(message = 'Not quite — double-check your logic and try again!') {
+    this.setFeedback(message, 'error');
+    sound.playError();
+  }
+
+  renderPuzzleBody(puzzle) {
+    switch (puzzle.type) {
+      case 'balanceScale':
+        this.renderBalanceScale(puzzle);
+        break;
+      case 'cipher':
+        this.renderCipher(puzzle);
+        break;
+      case 'sequence':
+        this.renderSequence(puzzle);
+        break;
+      case 'deductionLock':
+        this.renderDeductionLock(puzzle);
+        break;
+      case 'magicSquare':
+        this.renderMagicSquare(puzzle);
+        break;
+      case 'switchboard':
+        this.renderSwitchboard(puzzle);
+        break;
+      case 'clock':
+        this.renderClock(puzzle);
+        break;
+      case 'riddle':
+        this.renderRiddle(puzzle);
+        break;
+      case 'jigsaw':
+        this.renderJigsaw(puzzle);
+        break;
+    }
+  }
+
+  /* ---- 1. Balance Scale ---- */
+  renderBalanceScale(puzzle) {
+    const eqWrap = document.createElement('div');
+    eqWrap.className = 'scale-equations';
+    for (const eq of puzzle.equations) {
+      const card = document.createElement('div');
+      card.className = 'scale-card';
+      card.innerHTML = `<span class="scale-pan">${eq.left}</span><span class="scale-beam">⚖️ =</span><span class="scale-pan">${eq.right}</span>`;
+      eqWrap.appendChild(card);
+    }
+    this.stageEl.appendChild(eqWrap);
+
+    const q = document.createElement('strong');
+    q.textContent = puzzle.question;
+    this.stageEl.appendChild(q);
+
+    this.appendAnswerForm('Enter number...', (val) => {
+      if (val.trim() === puzzle.answer) {
+        this.triggerWin('The scale balances perfectly!');
+      } else {
+        this.triggerWrong('The scale tips! Check each item value one scale at a time.');
+      }
+    }, 'numeric');
+  }
+
+  /* ---- 2. Cipher ---- */
+  renderCipher(puzzle) {
+    const banner = document.createElement('div');
+    banner.className = 'cipher-banner';
+    banner.textContent = puzzle.encoded;
+    this.stageEl.appendChild(banner);
+
+    if (puzzle.keyPairs?.length) {
+      const strip = document.createElement('div');
+      strip.className = 'cipher-key-strip';
+      for (const pair of puzzle.keyPairs) {
+        const pill = document.createElement('span');
+        pill.className = 'cipher-key-pill';
+        pill.textContent = pair;
+        strip.appendChild(pill);
+      }
+      this.stageEl.appendChild(strip);
+    }
+
+    this.appendAnswerForm('Type decoded word...', (val) => {
+      const clean = val.trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (clean === puzzle.answer) {
+        this.triggerWin(`Decoded "${puzzle.answer}"!`);
+      } else {
+        this.triggerWrong('Those runes didn\'t click — check each shifted letter carefully!');
+      }
+    });
+  }
+
+  /* ---- 3. Number Sequence & Math Tricks ---- */
+  renderSequence(puzzle) {
+    const row = document.createElement('div');
+    row.className = 'sequence-row';
+    for (const n of puzzle.sequence) {
+      const tile = document.createElement('div');
+      tile.className = 'seq-tile';
+      tile.textContent = String(n);
+      row.appendChild(tile);
+    }
+    const blank = document.createElement('div');
+    blank.className = 'seq-tile seq-tile--blank';
+    blank.textContent = '?';
+    row.appendChild(blank);
+    this.stageEl.appendChild(row);
+
+    this.appendAnswerForm('Next number...', (val) => {
+      if (val.trim() === puzzle.answer) {
+        this.triggerWin(`Pattern cracked: ${puzzle.answer}!`);
+      } else {
+        this.triggerWrong('Check the jump or rule between consecutive tiles!');
+      }
+    }, 'numeric');
+  }
+
+  /* ---- 4. Logic Deduction Padlock ---- */
+  renderDeductionLock(puzzle) {
+    const cluesWrap = document.createElement('div');
+    cluesWrap.className = 'deduction-clues';
+    for (const clue of puzzle.clues) {
+      const row = document.createElement('div');
+      row.className = 'deduction-row';
+      const digitsHtml = clue.digits.map((d) => `<span class="deduction-digit">${d}</span>`).join('');
+      row.innerHTML = `<div class="deduction-digits">${digitsHtml}</div><span class="deduction-hint-text">${clue.text}</span>`;
+      cluesWrap.appendChild(row);
+    }
+    this.stageEl.appendChild(cluesWrap);
+
+    const dials = [0, 0, 0];
+    const dialWrap = document.createElement('div');
+    dialWrap.className = 'dial-lock';
+
+    dials.forEach((_, idx) => {
+      const col = document.createElement('div');
+      col.className = 'dial-col';
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'dial-arrow';
+      up.textContent = '▲';
+      up.setAttribute('aria-label', `Increase digit ${idx + 1}`);
+
+      const valEl = document.createElement('div');
+      valEl.className = 'dial-val';
+      valEl.textContent = '0';
+
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'dial-arrow';
+      down.textContent = '▼';
+      down.setAttribute('aria-label', `Decrease digit ${idx + 1}`);
+
+      up.addEventListener('click', () => {
+        dials[idx] = (dials[idx] + 1) % 10;
+        valEl.textContent = String(dials[idx]);
+        sound.playTick();
+      });
+      down.addEventListener('click', () => {
+        dials[idx] = (dials[idx] + 9) % 10;
+        valEl.textContent = String(dials[idx]);
+        sound.playTick();
+      });
+
+      col.append(up, valEl, down);
+      dialWrap.appendChild(col);
+    });
+    this.stageEl.appendChild(dialWrap);
+
+    const unlockBtn = document.createElement('button');
+    unlockBtn.type = 'button';
+    unlockBtn.className = 'btn btn--primary';
+    unlockBtn.textContent = '🔓 Try Padlock Code';
+    unlockBtn.addEventListener('click', () => {
+      if (dials.join('') === puzzle.answer) {
+        this.triggerWin(`Click! Code ${puzzle.answer} opened the padlock!`);
+      } else {
+        this.triggerWrong('The shackle holds tight. Test your code against every clue row!');
+      }
+    });
+    this.stageEl.appendChild(unlockBtn);
+  }
+
+  /* ---- 5. Magic Square ---- */
+  renderMagicSquare(puzzle) {
+    const blankSet = new Set(puzzle.blanks);
+    const gridEl = document.createElement('div');
+    gridEl.className = 'magic-grid';
+    const inputs = [];
+
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'magic-cell';
+        if (blankSet.has(`${r},${c}`)) {
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.inputMode = 'numeric';
+          inp.setAttribute('aria-label', `Row ${r + 1} Column ${c + 1}`);
+          inp.placeholder = '?';
+          cell.appendChild(inp);
+          inputs.push({ r, c, inp });
+        } else {
+          cell.textContent = String(puzzle.solution[r][c]);
+        }
+        gridEl.appendChild(cell);
+      }
+    }
+    this.stageEl.appendChild(gridEl);
+
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'btn btn--primary';
+    checkBtn.textContent = `Check Magic Sum (${puzzle.magicSum})`;
+    checkBtn.addEventListener('click', () => {
+      // Build full 3x3 board from inputs
+      const board = puzzle.solution.map((row) => [...row]);
+      for (const item of inputs) {
+        const num = Number(item.inp.value);
+        if (!Number.isFinite(num) || item.inp.value.trim() === '') {
+          this.triggerWrong('Fill in every blank square first!');
+          return;
+        }
+        board[item.r][item.c] = num;
+      }
+
+      const target = puzzle.magicSum;
+      const sumsOk =
+        board.every((row) => row[0] + row[1] + row[2] === target) &&
+        [0, 1, 2].every((c) => board[0][c] + board[1][c] + board[2][c] === target) &&
+        board[0][0] + board[1][1] + board[2][2] === target &&
+        board[0][2] + board[1][1] + board[2][0] === target;
+
+      if (sumsOk) {
+        this.triggerWin(`Every line sums to ${target}!`);
+      } else {
+        this.triggerWrong(`At least one row, column, or diagonal doesn't equal ${target} yet!`);
+      }
+    });
+    this.stageEl.appendChild(checkBtn);
+  }
+
+  /* ---- 6. Linked ON/OFF Switchboard ---- */
+  renderSwitchboard(puzzle) {
+    const lamps = [...puzzle.initialLamps];
+    const swState = Array(puzzle.count).fill(false);
+
+    const lampRow = document.createElement('div');
+    lampRow.className = 'switchboard-lamps';
+    const lampEls = lamps.map((on, i) => {
+      const el = document.createElement('div');
+      el.className = 'lamp-node' + (on ? ' is-on' : '');
+      el.innerHTML = `<span>💡</span><span>${i + 1}</span>`;
+      lampRow.appendChild(el);
+      return el;
+    });
+    this.stageEl.appendChild(lampRow);
+
+    const swRow = document.createElement('div');
+    swRow.className = 'switch-row';
+
+    for (let s = 0; s < puzzle.count; s++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'switch-lever';
+      const wireNote = puzzle.showWiringLabels
+        ? `<small>Lamps ${puzzle.wiring[s].map((i) => i + 1).join('&')}</small>`
+        : `<small>Circuit ${puzzle.labels[s]}</small>`;
+      btn.innerHTML = `<span>Switch ${puzzle.labels[s]}</span>${wireNote}<span class="switch-pill">OFF</span>`;
+
+      btn.addEventListener('click', () => {
+        swState[s] = !swState[s];
+        btn.classList.toggle('is-on', swState[s]);
+        btn.querySelector('.switch-pill').textContent = swState[s] ? 'ON' : 'OFF';
+        sound.playSwitch(swState[s]);
+
+        for (const lampIdx of puzzle.wiring[s]) {
+          lamps[lampIdx] = !lamps[lampIdx];
+          lampEls[lampIdx].classList.toggle('is-on', lamps[lampIdx]);
+        }
+
+        if (lamps.every(Boolean)) {
+          this.triggerWin('All circuits powered! Full golden glow!');
+        }
+      });
+      swRow.appendChild(btn);
+    }
+    this.stageEl.appendChild(swRow);
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'btn btn--soft btn--sm';
+    resetBtn.textContent = '↺ Reset Switches';
+    resetBtn.addEventListener('click', () => {
+      for (let i = 0; i < puzzle.count; i++) {
+        lamps[i] = puzzle.initialLamps[i];
+        lampEls[i].classList.toggle('is-on', lamps[i]);
+        swState[i] = false;
+      }
+      swRow.querySelectorAll('.switch-lever').forEach((b) => {
+        b.classList.remove('is-on');
+        b.querySelector('.switch-pill').textContent = 'OFF';
+      });
+      sound.playSwitch(false);
+    });
+    this.stageEl.appendChild(resetBtn);
+  }
+
+  /* ---- 7. Interactive Analog Clock ---- */
+  renderClock(puzzle) {
+    let hour = 12;
+    let minute = 0;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'clock-widget';
+
+    const svgWrap = document.createElement('div');
+    const readout = document.createElement('div');
+    readout.className = 'clock-readout';
+
+    const drawClock = () => {
+      const mAngle = (minute / 60) * 360;
+      const hAngle = ((hour % 12) + minute / 60) * 30;
+      const nums = Array.from({ length: 12 }, (_, idx) => {
+        const n = idx + 1;
+        const rad = ((n * 30 - 90) * Math.PI) / 180;
+        const x = 100 + Math.cos(rad) * 72;
+        const y = 100 + Math.sin(rad) * 72 + 5;
+        return `<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="#2c2419">${n}</text>`;
+      }).join('');
+
+      svgWrap.innerHTML = `
+        <svg class="clock-face-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="100" cy="100" r="94" fill="#c79538" stroke="#614312" stroke-width="4"/>
+          <circle cx="100" cy="100" r="85" fill="#fffaf0"/>
+          ${nums}
+          <g transform="rotate(${hAngle} 100 100)">
+            <line x1="100" y1="100" x2="100" y2="54" stroke="#23201b" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <g transform="rotate(${mAngle} 100 100)">
+            <line x1="100" y1="100" x2="100" y2="34" stroke="#245542" stroke-width="4" stroke-linecap="round"/>
+          </g>
+          <circle cx="100" cy="100" r="6" fill="#c78d1c" stroke="#23201b" stroke-width="2"/>
+        </svg>
+      `;
+      readout.textContent = `${hour}:${String(minute).padStart(2, '0')}`;
+    };
+
+    const controls = document.createElement('div');
+    controls.className = 'clock-controls';
+
+    const makeGroup = (label, onMinus, onPlus) => {
+      const g = document.createElement('div');
+      g.className = 'clock-control-group';
+      const minus = document.createElement('button');
+      minus.type = 'button';
+      minus.className = 'btn btn--soft btn--sm';
+      minus.textContent = '−';
+      const lbl = document.createElement('span');
+      lbl.textContent = label;
+      const plus = document.createElement('button');
+      plus.type = 'button';
+      plus.className = 'btn btn--soft btn--sm';
+      plus.textContent = '+';
+
+      minus.addEventListener('click', () => { onMinus(); sound.playTick(); drawClock(); });
+      plus.addEventListener('click', () => { onPlus(); sound.playTick(); drawClock(); });
+      g.append(minus, lbl, plus);
+      return g;
+    };
+
+    controls.append(
+      makeGroup('Hour', () => { hour = hour === 1 ? 12 : hour - 1; }, () => { hour = hour === 12 ? 1 : hour + 1; }),
+      makeGroup('5 Min', () => { minute = (minute + 55) % 60; }, () => { minute = (minute + 5) % 60; })
+    );
+
+    const setBtn = document.createElement('button');
+    setBtn.type = 'button';
+    setBtn.className = 'btn btn--primary';
+    setBtn.textContent = '⏰ Chime This Time';
+    setBtn.addEventListener('click', () => {
+      if (hour === puzzle.targetHour && minute === puzzle.targetMinute) {
+        this.triggerWin(`Dong! The clock chimes ${hour}:${String(minute).padStart(2, '0')}!`);
+      } else {
+        this.triggerWrong('The pendulum ticks awkwardly — double-check the hour and minute hands!');
+      }
+    });
+
+    drawClock();
+    wrap.append(svgWrap, readout, controls, setBtn);
+    this.stageEl.appendChild(wrap);
+  }
+
+  /* ---- 8. Story Riddle ---- */
+  renderRiddle(puzzle) {
+    if (puzzle.choices) {
+      const grid = document.createElement('div');
+      grid.className = 'choice-grid';
+      for (const ch of puzzle.choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = ch;
+        btn.addEventListener('click', () => {
+          if (puzzle.answers.includes(ch.toLowerCase())) {
+            this.triggerWin(`Yes! The answer is "${ch}"!`);
+          } else {
+            this.triggerWrong(`Not "${ch}" — re-read the riddle clues!`);
+          }
+        });
+        grid.appendChild(btn);
+      }
+      this.stageEl.appendChild(grid);
+    } else {
+      this.appendAnswerForm('Type your riddle answer...', (val) => {
+        const clean = val.trim().toLowerCase().replace(/^(a |an |the )/, '').replace(/[^a-z0-9 ]/g, '');
+        if (puzzle.answers.some((ans) => clean === ans || clean.includes(ans))) {
+          this.triggerWin(`Clever! "${val.trim()}" is spot on!`);
+        } else {
+          this.triggerWrong('Not quite! Think laterally or click Hint for a nudge.');
+        }
+      });
+    }
+  }
+
+  /* ---- 9. Illustrated Picture Jigsaw Reordering ---- */
+  renderJigsaw(puzzle) {
+    const n = puzzle.gridSize;
+    const sizePx = 300;
+    const sourceCanvas = createJigsawPainting(puzzle.artTheme, sizePx);
+
+    const order = [...puzzle.initialOrder];
+    let selectedIdx = null;
+
+    const grid = document.createElement('div');
+    grid.className = 'jigsaw-grid';
+    grid.style.gridTemplateColumns = `repeat(${n}, ${Math.floor(sizePx / n)}px)`;
+
+    const renderTiles = () => {
+      grid.innerHTML = '';
+      const tilePx = Math.floor(sizePx / n);
+      order.forEach((pieceId, slotIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'jigsaw-tile';
+        btn.style.width = `${tilePx}px`;
+        btn.style.height = `${tilePx}px`;
+        if (selectedIdx === slotIdx) btn.classList.add('is-selected');
+        if (pieceId === slotIdx) btn.classList.add('is-correct');
+        btn.setAttribute('aria-label', `Tile ${slotIdx + 1}`);
+
+        const c = document.createElement('canvas');
+        c.width = tilePx;
+        c.height = tilePx;
+        const cctx = c.getContext('2d');
+        const srcRow = Math.floor(pieceId / n);
+        const srcCol = pieceId % n;
+        cctx.drawImage(
+          sourceCanvas,
+          srcCol * (sizePx / n),
+          srcRow * (sizePx / n),
+          sizePx / n,
+          sizePx / n,
+          0,
+          0,
+          tilePx,
+          tilePx
+        );
+        btn.appendChild(c);
+
+        btn.addEventListener('click', () => {
+          if (selectedIdx === null) {
+            selectedIdx = slotIdx;
+            sound.playTick();
+            renderTiles();
+          } else if (selectedIdx === slotIdx) {
+            selectedIdx = null;
+            renderTiles();
+          } else {
+            [order[selectedIdx], order[slotIdx]] = [order[slotIdx], order[selectedIdx]];
+            selectedIdx = null;
+            sound.playSwitch(true);
+            renderTiles();
+            if (order.every((v, idx) => v === idx)) {
+              this.triggerWin('Picture completely restored!');
+            }
+          }
+        });
+        grid.appendChild(btn);
+      });
+    };
+
+    renderTiles();
+    this.stageEl.appendChild(grid);
+  }
+
+  appendAnswerForm(placeholder, onSubmit, inputMode = 'text') {
+    const form = document.createElement('form');
+    form.className = 'answer-row';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.inputMode = inputMode;
+    inp.placeholder = placeholder;
+    inp.autocomplete = 'off';
+    inp.required = true;
+
+    const btn = document.createElement('button');
+    btn.type = 'submit';
+    btn.className = 'btn btn--primary';
+    btn.textContent = 'Unlock';
+
+    form.append(inp, btn);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      onSubmit(inp.value);
+    });
+    this.stageEl.appendChild(form);
+    window.setTimeout(() => inp.focus(), 60);
+  }
+}
+
+/**
+ * Generates bespoke, colorful, clearly directional 300x300 paintings
+ * so every jigsaw tile has clear visual landmarks and corner borders.
+ */
+function createJigsawPainting(theme, size) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  // Outer ornamental corner frame (super helpful visual cue for corners/edges!)
+  const drawFrame = (bg1, bg2, border) => {
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, bg1);
+    grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(7, 7, size - 14, size - 14);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, size - 36, size - 36);
+  };
+
+  if (theme === 'wizard') {
+    drawFrame('#261d3a', '#5c2c38', '#eab338');
+    // Golden crescent moon top-left, glowing star top-right
+    ctx.fillStyle = '#fae084';
+    ctx.beginPath(); ctx.arc(62, 62, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2f213d';
+    ctx.beginPath(); ctx.arc(72, 56, 20, 0, Math.PI * 2); ctx.fill();
+    // Shield crest in center
+    ctx.fillStyle = '#9e2a2b';
+    ctx.beginPath();
+    ctx.moveTo(150, 74); ctx.lineTo(222, 100); ctx.lineTo(208, 198); ctx.lineTo(150, 244); ctx.lineTo(92, 198); ctx.lineTo(78, 100);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 6; ctx.stroke();
+    // Quarter colors
+    ctx.fillStyle = '#2a6f4e';
+    ctx.fillRect(150, 100, 56, 62);
+    ctx.fillStyle = '#2c5482';
+    ctx.fillRect(94, 162, 56, 46);
+    // Golden owl & wand center
+    ctx.font = '68px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🦉', 150, 154);
+    ctx.font = '32px sans-serif';
+    ctx.fillText('✨', 238, 62);
+    ctx.fillText('🪄', 62, 240);
+    ctx.fillText('🔑', 238, 240);
+  } else if (theme === 'smuggler') {
+    drawFrame('#236477', '#1a4959', '#e5c176');
+    // Sunlit island shape
+    ctx.fillStyle = '#e8d29d';
+    ctx.beginPath();
+    ctx.ellipse(152, 162, 92, 74, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5f9452';
+    ctx.beginPath();
+    ctx.ellipse(142, 152, 66, 48, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    // Dashed treasure trail
+    ctx.strokeStyle = '#8c2d23';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([8, 7]);
+    ctx.beginPath(); ctx.moveTo(80, 210); ctx.quadraticCurveTo(130, 180, 185, 130); ctx.stroke();
+    ctx.setLineDash([]);
+    // Big Red X
+    ctx.strokeStyle = '#c43227'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(174, 114); ctx.lineTo(204, 144); ctx.moveTo(204, 114); ctx.lineTo(174, 144); ctx.stroke();
+    // Compass & Boat
+    ctx.font = '44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⛵', 64, 72);
+    ctx.fillText('🏰', 124, 138);
+    ctx.fillText('🧭', 236, 236);
+    ctx.fillText('🐕', 72, 234);
+  } else if (theme === 'school') {
+    drawFrame('#fdf3d7', '#e9d8a6', '#245542');
+    // Blue sky strip & green lawn
+    ctx.fillStyle = '#8ecae6'; ctx.fillRect(20, 20, size - 40, 120);
+    ctx.fillStyle = '#6ba368'; ctx.fillRect(20, 200, size - 40, 80);
+    // Schoolhouse
+    ctx.fillStyle = '#b84a39'; ctx.fillRect(72, 112, 156, 98);
+    ctx.fillStyle = '#2f4538';
+    ctx.beginPath(); ctx.moveTo(58, 116); ctx.lineTo(150, 52); ctx.lineTo(242, 116); ctx.closePath(); ctx.fill();
+    // Clock & Door & Windows
+    ctx.fillStyle = '#fff9e6'; ctx.beginPath(); ctx.arc(150, 92, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5c3420'; ctx.fillRect(132, 158, 36, 52);
+    ctx.fillStyle = '#ffe58f';
+    ctx.fillRect(88, 134, 28, 30); ctx.fillRect(184, 134, 28, 30);
+    ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('☀️', 64, 58);
+    ctx.fillText('🔔', 238, 60);
+    ctx.fillText('📚', 74, 242);
+    ctx.fillText('🔬', 228, 242);
+  } else {
+    // Poppy & Miles Royal Portrait!
+    drawFrame('#fae6c0', '#d8e8b8', '#c76444');
+    // Sunburst arch
+    ctx.fillStyle = '#fff7e0';
+    ctx.beginPath(); ctx.arc(150, 154, 102, 0, Math.PI * 2); ctx.fill();
+    // Poppy (left golden dog)
+    ctx.fillStyle = '#e5a952';
+    ctx.beginPath(); ctx.arc(108, 162, 38, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c4812d';
+    ctx.beginPath(); ctx.ellipse(74, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(142, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#231812';
+    ctx.beginPath(); ctx.arc(96, 156, 4.5, 0, Math.PI * 2); ctx.arc(120, 156, 4.5, 0, Math.PI * 2); ctx.arc(108, 170, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d9534f';
+    ctx.beginPath(); ctx.arc(126, 128, 8, 0, Math.PI * 2); ctx.fill();
+    // Miles (right spotted cream/brown dog)
+    ctx.fillStyle = '#f7f2e8';
+    ctx.beginPath(); ctx.arc(194, 162, 38, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7c4f2d';
+    ctx.beginPath(); ctx.arc(180, 154, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6e4527';
+    ctx.beginPath(); ctx.ellipse(160, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(228, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#231812';
+    ctx.beginPath(); ctx.arc(182, 156, 4.5, 0, Math.PI * 2); ctx.arc(206, 156, 4.5, 0, Math.PI * 2); ctx.arc(194, 170, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#297978'; ctx.fillRect(172, 198, 44, 10);
+    // Crown & paws
+    ctx.font = '42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('👑', 150, 74);
+    ctx.font = '28px sans-serif';
+    ctx.fillText('🐾', 60, 62); ctx.fillText('🦴', 240, 62);
+    ctx.fillText('🌻', 62, 244); ctx.fillText('🌻', 238, 244);
+  }
+  return c;
+}

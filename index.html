@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Zoya's EscapeQuest — Cozy Storybook Room Escape Adventure</title>
+  <meta name="description" content="A cozy storybook top-down room escape game for Zoya featuring logic puzzles, math tricks, ciphers, clocks, switches, and 4 magical multi-room worlds." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232e4a3d'/%3E%3Ccircle cx='24' cy='28' r='12' fill='none' stroke='%23f4c95d' stroke-width='5'/%3E%3Cpath d='M34 32 L54 32 L54 41 M46 32 L46 39' fill='none' stroke='%23f4c95d' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%23f4c95d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ================= HOME / HUB SCREEN ================= -->
+    <section id="screen-hub" class="screen screen--active" aria-label="Adventure Hub">
+      <header class="hub-header">
+        <div class="brand-block">
+          <div class="brand-crest" aria-hidden="true">🗝️</div>
+          <div>
+            <h1 class="brand-title">Zoya's EscapeQuest</h1>
+            <p class="brand-subtitle">Walk, explore, solve clever puzzles &amp; unlock four storybook worlds</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-profile-open" class="pill-btn pill-btn--profile" type="button" aria-label="Switch or customize player profile">
+            <span id="header-avatar-mini" class="avatar-mini" aria-hidden="true"></span>
+            <span id="header-profile-name">Zoya</span>
+            <span class="pill-caret" aria-hidden="true">▾</span>
+          </button>
+          <button id="btn-avatar-open" class="pill-btn" type="button">✨ Avatar</button>
+          <button id="btn-trophy-open" class="pill-btn" type="button">🏆 Trophies <span id="header-star-count" class="count-chip">0</span></button>
+          <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Toggle sound effects" title="Sound Effects">🔊</button>
+          <button id="btn-music-toggle" class="icon-btn" type="button" aria-label="Toggle cozy music" title="Cozy Music">🎵</button>
+        </div>
+      </header>
+
+      <main class="hub-main">
+        <!-- Difficulty Selector Bar -->
+        <section class="difficulty-strip" aria-label="Select difficulty mode">
+          <div class="difficulty-strip__label">
+            <span class="section-eyebrow">Detective Rank</span>
+            <span id="difficulty-summary" class="difficulty-summary">Untimed · Glowing clues · Friendly NPC hints</span>
+          </div>
+          <div class="difficulty-tabs" role="radiogroup" aria-label="Difficulty level">
+            <button type="button" class="diff-tab is-active" data-difficulty="cozy" role="radio" aria-checked="true">
+              <span class="diff-tab__title">🧭 Cozy Explorer</span>
+              <span class="diff-tab__meta">Ages 7–10</span>
+            </button>
+            <button type="button" class="diff-tab" data-difficulty="detective" role="radio" aria-checked="false">
+              <span class="diff-tab__title">🔎 Clever Detective</span>
+              <span class="diff-tab__meta">Ages 11–15</span>
+            </button>
+            <button type="button" class="diff-tab" data-difficulty="sherlock" role="radio" aria-checked="false">
+              <span class="diff-tab__title">🎩 Sherlock Holmes</span>
+              <span class="diff-tab__meta">Ages 15+</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Resume Banner (only visible when an active mid-game save exists) -->
+        <div id="resume-banner" class="resume-banner" hidden>
+          <div class="resume-banner__info">
+            <span class="resume-badge">Saved Progress</span>
+            <div>
+              <strong id="resume-title">Continue your adventure</strong>
+              <p id="resume-meta"></p>
+            </div>
+          </div>
+          <div class="resume-banner__actions">
+            <button id="btn-resume-play" class="btn btn--primary" type="button">Continue Escape →</button>
+            <button id="btn-resume-discard" class="btn btn--ghost" type="button">Discard</button>
+          </div>
+        </div>
+
+        <!-- 4 Scenario Cards -->
+        <section class="scenarios-section" aria-label="Choose an escape scenario">
+          <div class="section-head">
+            <h2>Choose Your Escape World</h2>
+            <p>Each world features 4 connected rooms, helpful characters, physical room tricks, and fresh puzzles every run.</p>
+          </div>
+          <div id="scenario-grid" class="scenario-grid"></div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ================= GAMEPLAY SCREEN ================= -->
+    <section id="screen-game" class="screen" aria-label="Escape Room Gameplay" hidden>
+      <!-- Top Gameplay HUD -->
+      <header class="game-hud">
+        <div class="hud-left">
+          <button id="btn-back-hub" class="hud-btn" type="button" title="Save &amp; Return to Hub">← Hub</button>
+          <div class="room-banner">
+            <span id="hud-scenario-name" class="room-banner__world">World</span>
+            <strong id="hud-room-name" class="room-banner__room">Room Name</strong>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-chip" id="hud-progress-chip" title="Puzzles &amp; locks solved in this world">
+            <span>🧩</span>
+            <span id="hud-progress-text">0 / 5</span>
+          </div>
+          <div class="hud-chip" id="hud-timer-chip" title="Timer">
+            <span id="hud-timer-icon">⏱️</span>
+            <span id="hud-timer-text">00:00</span>
+          </div>
+          <div class="hud-chip hud-chip--rank" id="hud-difficulty-chip">Cozy Explorer</div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-journal" class="hud-btn" type="button" title="Detective Journal &amp; Clues">📓 Clues <span id="hud-clue-count" class="count-chip">0</span></button>
+          <button id="btn-minimap" class="hud-btn" type="button" title="World Map">🗺️ Map</button>
+          <button id="btn-reset-blocks" class="hud-btn" type="button" title="Reset movable crates/blocks in this room">↺ Reset Blocks</button>
+          <button id="btn-dpad-toggle" class="hud-btn" type="button" title="Toggle On-Screen D-Pad">🎮</button>
+          <button id="btn-game-sound" class="hud-btn" type="button" aria-label="Toggle Sound">🔊</button>
+        </div>
+      </header>
+
+      <!-- Main Canvas Stage -->
+      <div class="game-stage-wrap">
+        <div id="canvas-stage" class="canvas-stage">
+          <canvas id="game-canvas" aria-label="Interactive top-down escape room map"></canvas>
+
+          <!-- Floating Contextual Toast / Objective Strip -->
+          <div id="game-toast" class="game-toast" role="status" aria-live="polite" hidden></div>
+
+          <!-- Timed Lever Countdown Banner -->
+          <div id="lever-timer-bar" class="lever-timer-bar" hidden>
+            <span id="lever-timer-label">⏳ Gate open!</span>
+            <div class="lever-timer-track"><div id="lever-timer-fill" class="lever-timer-fill"></div></div>
+            <span id="lever-timer-sec">15s</span>
+          </div>
+
+          <!-- Interaction Prompt Pill -->
+          <button id="interact-pill" class="interact-pill" type="button" hidden>
+            <span id="interact-pill-icon">✨</span>
+            <span id="interact-pill-text">Inspect</span>
+            <kbd class="kbd-hint">Space</kbd>
+          </button>
+
+          <!-- Optional On-Screen D-Pad & Action Controls -->
+          <div id="touch-controls" class="touch-controls" hidden>
+            <div class="dpad" aria-label="Directional movement pad">
+              <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Walk up">▲</button>
+              <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Walk left">◀</button>
+              <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Walk right">▶</button>
+              <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Walk down">▼</button>
+            </div>
+            <button id="touch-action-btn" class="touch-action-btn" type="button" aria-label="Interact with nearby object or character">
+              <span>✋</span>
+              <small>Use</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Inventory & Quick Objective Tray -->
+      <footer class="inventory-bar" aria-label="Artifacts and Inventory">
+        <div class="inventory-bar__objective">
+          <span class="objective-dot" aria-hidden="true"></span>
+          <span id="hud-objective-text">Explore the room and talk to characters to find clues!</span>
+        </div>
+        <div class="inventory-slots-wrap">
+          <span class="inv-label">Satchel:</span>
+          <div id="inventory-slots" class="inventory-slots" role="listbox" aria-label="Collected artifacts"></div>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- ================= DIALOG MODALS (Native <dialog>) ================= -->
+
+  <!-- NPC / Inspect Dialogue Dialog -->
+  <dialog id="dialog-dialogue" class="modal modal--dialogue" aria-labelledby="dialogue-speaker">
+    <div class="dialogue-card">
+      <div class="dialogue-portrait" id="dialogue-portrait" aria-hidden="true"></div>
+      <div class="dialogue-body">
+        <div class="dialogue-header">
+          <div>
+            <h3 id="dialogue-speaker" class="dialogue-speaker">Character</h3>
+            <span id="dialogue-role" class="dialogue-role"></span>
+          </div>
+          <button id="dialogue-close-x" class="modal-close" type="button" aria-label="Close dialogue">✕</button>
+        </div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <div id="dialogue-actions" class="dialogue-actions"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Interactive Puzzle Dialog -->
+  <dialog id="dialog-puzzle" class="modal modal--puzzle" aria-labelledby="puzzle-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span id="puzzle-badge" class="modal-eyebrow">Logic Puzzle</span>
+          <h3 id="puzzle-title" class="modal-title">Puzzle Title</h3>
+        </div>
+        <div class="modal-header-right">
+          <button id="puzzle-hint-btn" class="btn btn--soft btn--sm" type="button">💡 Hint</button>
+          <button id="puzzle-close-btn" class="modal-close" type="button" aria-label="Close puzzle">✕</button>
+        </div>
+      </header>
+      <p id="puzzle-prompt" class="puzzle-prompt"></p>
+      <div id="puzzle-hint-box" class="puzzle-hint-box" hidden></div>
+      <div id="puzzle-stage" class="puzzle-stage"></div>
+      <div id="puzzle-feedback" class="puzzle-feedback" role="status" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <!-- Detective Journal / Clues Dialog -->
+  <dialog id="dialog-journal" class="modal modal--medium" aria-labelledby="journal-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Field Notes</span>
+          <h3 id="journal-title" class="modal-title">Detective Journal</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close journal">✕</button>
+      </header>
+      <div id="journal-list" class="journal-list"></div>
+    </div>
+  </dialog>
+
+  <!-- World Mini-Map Dialog -->
+  <dialog id="dialog-map" class="modal modal--medium" aria-labelledby="map-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Floorplan</span>
+          <h3 id="map-title" class="modal-title">World Map</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close map">✕</button>
+      </header>
+      <div id="minimap-body" class="minimap-body"></div>
+      <p class="modal-footnote">Tip: Walk through glowing doors or archways to travel between rooms. Locked doors open when you solve their lock or use the matching artifact!</p>
+    </div>
+  </dialog>
+
+  <!-- Profile Manager Dialog -->
+  <dialog id="dialog-profiles" class="modal modal--medium" aria-labelledby="profiles-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Explorers</span>
+          <h3 id="profiles-title" class="modal-title">Player Profiles</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close profiles">✕</button>
+      </header>
+      <div id="profile-list" class="profile-list"></div>
+      <form id="profile-create-form" class="inline-form">
+        <label for="new-profile-input" class="sr-only">New explorer name</label>
+        <input id="new-profile-input" type="text" maxlength="20" placeholder="Add new player name (e.g., Maya)..." required />
+        <button class="btn btn--primary" type="submit">+ Add Player</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Avatar Customizer Dialog -->
+  <dialog id="dialog-avatar" class="modal modal--wide" aria-labelledby="avatar-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Personalize Explorer</span>
+          <h3 id="avatar-title" class="modal-title">Avatar Studio</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close avatar studio">✕</button>
+      </header>
+      <div class="avatar-studio">
+        <div class="avatar-preview-pane">
+          <div id="avatar-preview-svg" class="avatar-preview-svg"></div>
+          <p id="avatar-preview-name" class="avatar-preview-name">Zoya</p>
+          <p class="avatar-preview-sub">Your explorer appears across all 4 worlds!</p>
+        </div>
+        <div id="avatar-controls" class="avatar-controls"></div>
+      </div>
+      <footer class="modal-footer">
+        <button id="btn-avatar-random" class="btn btn--soft" type="button">🎲 Surprise Me</button>
+        <button id="btn-avatar-save" class="btn btn--primary" type="button">Save Explorer Look</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- School Friends Customizer Dialog -->
+  <dialog id="dialog-friends" class="modal modal--wide" aria-labelledby="friends-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Mystery School After-Hours</span>
+          <h3 id="friends-title" class="modal-title">Customize School Friends</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close friends setup">✕</button>
+      </header>
+      <p class="friends-intro">Enter 3 to 5 of your school friends! Each friend joins the storyline in Mystery School After-Hours with their own room, portrait, clues, and personality.</p>
+      <div id="friends-editor-list" class="friends-editor-list"></div>
+      <footer class="modal-footer">
+        <button id="btn-add-friend" class="btn btn--soft" type="button">+ Add Friend (up to 5)</button>
+        <div class="modal-footer-right">
+          <button id="btn-save-friends" class="btn btn--ghost" type="button">Save Cast</button>
+          <button id="btn-play-friends" class="btn btn--primary" type="button">Save &amp; Play School Escape →</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Trophy Room Dialog -->
+  <dialog id="dialog-trophies" class="modal modal--wide" aria-labelledby="trophies-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Hall of Honors</span>
+          <h3 id="trophies-title" class="modal-title">Trophy &amp; Artifact Shelf</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close trophy room">✕</button>
+      </header>
+      <div id="trophy-summary" class="trophy-summary"></div>
+      <div id="trophy-grid" class="trophy-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- Victory / Time-Up Finale Dialog -->
+  <dialog id="dialog-victory" class="modal modal--medium" aria-labelledby="victory-title">
+    <div class="modal-sheet victory-sheet">
+      <div id="victory-crest" class="victory-crest">🎉</div>
+      <span id="victory-eyebrow" class="modal-eyebrow">Grand Escape Complete!</span>
+      <h3 id="victory-title" class="victory-title">You Escaped!</h3>
+      <div id="victory-stars" class="victory-stars" aria-label="Star rating"></div>
+      <p id="victory-story" class="victory-story"></p>
+      <div id="victory-stats" class="victory-stats"></div>
+      <div id="victory-trophy-unlock" class="victory-trophy-unlock" hidden></div>
+      <div class="victory-actions">
+        <button id="btn-victory-replay" class="btn btn--soft" type="button">🔄 Play Fresh Puzzles</button>
+        <button id="btn-victory-hub" class="btn btn--primary" type="button">Back to Adventure Hub</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

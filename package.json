@@ -1,0 +1,11 @@
+{
+  "name": "zoyas-escapequest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zoya's EscapeQuest — Cozy storybook top-down room escape adventure with logic puzzles, math tricks, ciphers, customizable school friends, Harry Potter, Famous Five, and Poppy & Miles.",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 4173",
+    "test": "node tests/verify.mjs"
+  }
+}
