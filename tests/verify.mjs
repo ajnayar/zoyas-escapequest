@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { SCENARIO_META, buildScenario } from '../src/scenarios/index.js';
 import { findPath } from '../src/engine/pathfinding.js';
+import { renderQrSvg } from '../src/utils/qr.js';
 
 const DIFFS = ['cozy', 'detective', 'sherlock'];
 
@@ -127,4 +128,8 @@ for (const count of [3, 4, 5]) {
   }
 }
 
-console.log(`✅ All ${totalChecks} scenario×difficulty×seed checks + custom 3/4/5 school friend checks PASSED!`);
+// Verify offline QR SVG generation for live GitHub Pages URL
+const qrSvg = renderQrSvg('https://ajnayar.github.io/zoyas-escapequest/', 160);
+assert.ok(qrSvg.startsWith('<svg') && qrSvg.includes('<path d="M'), 'QR SVG generation failed');
+
+console.log(`✅ All ${totalChecks} scenario×difficulty×seed checks + custom 3/4/5 school friend checks + offline QR check PASSED!`);

@@ -31,6 +31,7 @@
           <button id="btn-trophy-open" class="pill-btn" type="button">🏆 Trophies <span id="header-star-count" class="count-chip">0</span></button>
           <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Toggle sound effects" title="Sound Effects">🔊</button>
           <button id="btn-music-toggle" class="icon-btn" type="button" aria-label="Toggle cozy music" title="Cozy Music">🎵</button>
+          <button id="btn-settings-open" class="icon-btn" type="button" aria-label="Open Settings" title="Settings">⚙️</button>
         </div>
       </header>
 
@@ -113,6 +114,7 @@
           <button id="btn-reset-blocks" class="hud-btn" type="button" title="Reset movable crates/blocks in this room">↺ Reset Blocks</button>
           <button id="btn-dpad-toggle" class="hud-btn" type="button" title="Toggle On-Screen D-Pad">🎮</button>
           <button id="btn-game-sound" class="hud-btn" type="button" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-game-settings" class="hud-btn" type="button" aria-label="Open Settings" title="Settings">⚙️</button>
         </div>
       </header>
 
@@ -331,6 +333,93 @@
       <div class="victory-actions">
         <button id="btn-victory-replay" class="btn btn--soft" type="button">🔄 Play Fresh Puzzles</button>
         <button id="btn-victory-hub" class="btn btn--primary" type="button">Back to Adventure Hub</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings Dialog -->
+  <dialog id="dialog-settings" class="modal modal--medium" aria-labelledby="settings-title">
+    <div class="modal-sheet">
+      <header class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Preferences &amp; Sharing</span>
+          <h3 id="settings-title" class="modal-title">⚙️ Settings</h3>
+        </div>
+        <button class="modal-close" data-close-dialog type="button" aria-label="Close settings">✕</button>
+      </header>
+
+      <div class="settings-sections">
+        <!-- Appearance & Audio -->
+        <section class="settings-card" aria-label="Appearance and Audio">
+          <h4 class="settings-card__title">Appearance &amp; Sound</h4>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
+              <strong>🌙 Cozy Dark Mode</strong>
+              <span>Soft lantern-lit dark theme for evening play</span>
+            </div>
+            <button id="toggle-dark-mode" class="toggle-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle Cozy Dark Mode"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
+              <strong>🔊 Sound Effects</strong>
+              <span>Footsteps, switches, puzzle chimes, and dog barks</span>
+            </div>
+            <button id="toggle-sfx" class="toggle-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle Sound Effects"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
+              <strong>🎵 Cozy Background Music</strong>
+              <span>Gentle offline music-box melody</span>
+            </div>
+            <button id="toggle-music" class="toggle-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle Cozy Background Music"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
+              <strong>🎮 On-Screen Touch D-Pad</strong>
+              <span>Show directional pad &amp; Use button during gameplay</span>
+            </div>
+            <button id="toggle-dpad" class="toggle-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle On-Screen D-Pad"></button>
+          </div>
+        </section>
+
+        <!-- Install QR Code + Copy & Share -->
+        <section class="settings-card" aria-label="Install and Share">
+          <h4 class="settings-card__title">📱 Install &amp; Share Game</h4>
+          <div class="install-grid">
+            <div id="settings-qr-frame" class="qr-frame" aria-label="Scannable QR code to open Zoya's EscapeQuest"></div>
+            <div class="install-details">
+              <span style="font-size:0.85rem;color:var(--ink-muted);">Scan on iPad or phone camera, then tap <strong>Share → Add to Home Screen</strong> to install like an app!</span>
+              <div id="settings-share-url" class="share-url-box" title="Playable game URL">https://ajnayar.github.io/zoyas-escapequest/</div>
+              <div class="share-btn-row">
+                <button id="btn-copy-link" class="btn btn--primary btn--sm" type="button">📋 Copy Link</button>
+                <button id="btn-share-link" class="btn btn--soft btn--sm" type="button">📤 Share</button>
+              </div>
+              <div id="settings-share-status" class="share-status" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2-Step Progress Reset -->
+        <section class="settings-card settings-card--danger" aria-label="Progress Reset">
+          <h4 class="settings-card__title">🔄 Progress Reset (<span id="settings-reset-profile">Zoya</span>)</h4>
+          <p class="modal-footnote">Clear only your current mid-escape save, or reset all earned stars and trophies for this player (your Avatar and School Friends stay saved).</p>
+          <div class="reset-actions">
+            <button id="btn-reset-run" class="btn btn--soft btn--sm" type="button">Clear Saved Run Only</button>
+            <button id="btn-reset-arm" class="btn btn--danger btn--sm" type="button">Reset All Progress…</button>
+          </div>
+          <div id="reset-confirm-box" class="reset-confirm-box" hidden>
+            <p id="reset-confirm-text">Are you sure? This clears all stars, best times, trophies, and any saved escape for this player.</p>
+            <div class="reset-actions">
+              <button id="btn-reset-confirm" class="btn btn--danger btn--sm" type="button">⚠️ Yes, Reset Everything</button>
+              <button id="btn-reset-cancel" class="btn btn--soft btn--sm" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="settings-reset-status" class="share-status" role="status" aria-live="polite"></div>
+        </section>
       </div>
     </div>
   </dialog>

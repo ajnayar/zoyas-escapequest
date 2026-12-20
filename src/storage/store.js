@@ -33,6 +33,7 @@ function createInitialData() {
     settings: {
       sfx: true,
       music: false,
+      darkMode: false,
       showDpad: null // null = auto-detect touch device
     },
     profiles: [zoya]
@@ -64,7 +65,7 @@ class ProfileStore {
       if (!parsed.profiles.some((p) => p.id === parsed.activeProfileId)) {
         parsed.activeProfileId = parsed.profiles[0].id;
       }
-      parsed.settings = { sfx: true, music: false, showDpad: null, ...(parsed.settings || {}) };
+      parsed.settings = { sfx: true, music: false, darkMode: false, showDpad: null, ...(parsed.settings || {}) };
       return parsed;
     } catch {
       return createInitialData();
@@ -160,6 +161,16 @@ class ProfileStore {
 
   clearActiveRun() {
     const p = this.getActiveProfile();
+    p.activeSave = null;
+    this.persist();
+  }
+
+  resetActiveProfileProgress() {
+    const p = this.getActiveProfile();
+    p.bestStars = {};
+    p.bestTimes = {};
+    p.completedScenarios = [];
+    p.trophies = [];
     p.activeSave = null;
     this.persist();
   }

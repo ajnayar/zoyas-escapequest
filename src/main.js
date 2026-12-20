@@ -11,6 +11,7 @@ import { renderHumanPortrait, renderNpcPortrait, renderScenarioBannerSvg } from 
 import { SCENARIO_META, buildScenario } from './scenarios/index.js';
 import { EscapeGameEngine, formatTime } from './engine/game.js';
 import { PuzzleModalController } from './puzzles/modal.js';
+import { renderQrSvg } from './utils/qr.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,10 +24,11 @@ let toastTimer = null;
 let dpadVisible = false;
 let currentRunMeta = null;
 
-// Initialize audio settings from store
+// Initialize audio & appearance settings from store
 const initSettings = store.getSettings();
 sound.setSfxEnabled(initSettings.sfx);
 sound.setMusicEnabled(initSettings.music);
+document.body.dataset.mode = initSettings.darkMode ? 'dark' : 'light';
 
 // Detect coarse pointer (tablet/phone) for default D-pad state
 const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -709,6 +711,8 @@ $('btn-music-toggle').addEventListener('click', toggleMusic);
 $('btn-profile-open').addEventListener('click', openProfilesDialog);
 $('btn-avatar-open').addEventListener('click', openAvatarDialog);
 $('btn-trophy-open').addEventListener('click', openTrophyRoom);
+$('btn-settings-open').addEventListener('click', openSettingsDialog);
+$('btn-game-settings').addEventListener('click', openSettingsDialog);
 
 $('btn-back-hub').addEventListener('click', returnToHub);
 $('btn-journal').addEventListener('click', openJournal);
@@ -718,6 +722,168 @@ $('btn-dpad-toggle').addEventListener('click', () => {
   dpadVisible = !dpadVisible;
   store.updateSettings({ showDpad: dpadVisible });
   updateDpadUi();
+  syncSettingsSwitches();
+});
+
+/* ==================== SETTINGS PAGE ==================== */
+const LIVE_GAME_URL = 'https://ajnayar.github.io/zoyas-escapequest/';
+
+function getShareUrl() {
+  const loc = window.location;
+  if (loc && /^https?:$/i.test(loc.protocol) && !/^(localhost|127\.0\.0\.1)$/i.test(loc.hostname)) {
+    return `${loc.origin}${loc.pathname}`;
+  }
+  return LIVE_GAME_URL;
+}
+
+function applyDarkMode(enabled) {
+  document.body.dataset.mode = enabled ? 'dark' : 'light';
+}
+
+function syncSettingsSwitches() {
+  const s = store.getSettings();
+  $('toggle-dark-mode').setAttribute('aria-checked', String(Boolean(s.darkMode)));
+  $('toggle-sfx').setAttribute('aria-checked', String(Boolean(s.sfx)));
+  $('toggle-music').setAttribute('aria-checked', String(Boolean(s.music)));
+  $('toggle-dpad').setAttribute('aria-checked', String(Boolean(dpadVisible)));
+}
+
+function openSettingsDialog() {
+  const profile = store.getActiveProfile();
+  const url = getShareUrl();
+
+  syncSettingsSwitches();
+  $('settings-share-url').textContent = url;
+  $('settings-qr-frame').innerHTML = renderQrSvg(url, 152);
+  $('settings-share-status').textContent = '';
+  $('settings-reset-profile').textContent = profile.name;
+  $('settings-reset-status').textContent = '';
+  $('reset-confirm-box').hidden = true;
+  $('btn-reset-run').disabled = !profile.activeSave && !engine.running;
+
+  const dlg = $('dialog-settings');
+  const wasPlaying = !screenGame.hidden && engine.running;
+  if (wasPlaying) engine.setPaused(true);
+  dlg.onclose = () => {
+    if (wasPlaying && !screenGame.hidden && engine.running) {
+      engine.setPaused(false);
+    }
+  };
+  dlg.showModal();
+}
+
+$('toggle-dark-mode').addEventListener('click', () => {
+  const next = !store.getSettings().darkMode;
+  store.updateSettings({ darkMode: next });
+  applyDarkMode(next);
+  sound.playSwitch(next);
+  syncSettingsSwitches();
+});
+
+$('toggle-sfx').addEventListener('click', () => {
+  toggleSfx();
+  syncSettingsSwitches();
+});
+
+$('toggle-music').addEventListener('click', () => {
+  toggleMusic();
+  syncSettingsSwitches();
+});
+
+$('toggle-dpad').addEventListener('click', () => {
+  dpadVisible = !dpadVisible;
+  store.updateSettings({ showDpad: dpadVisible });
+  updateDpadUi();
+  sound.playSwitch(dpadVisible);
+  syncSettingsSwitches();
+});
+
+async function copyShareLink(statusMessage = '✓ Link copied to clipboard!') {
+  const url = getShareUrl();
+  const statusEl = $('settings-share-status');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    statusEl.textContent = statusMessage;
+    sound.playPickup();
+  } catch {
+    statusEl.textContent = `Copy this link: ${url}`;
+  }
+}
+
+$('btn-copy-link').addEventListener('click', () => {
+  copyShareLink('✓ Link copied to clipboard!');
+});
+
+$('btn-share-link').addEventListener('click', async () => {
+  const url = getShareUrl();
+  const statusEl = $('settings-share-status');
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: "Zoya's EscapeQuest",
+        text: "Play Zoya's EscapeQuest — a cozy top-down room escape adventure!",
+        url
+      });
+      statusEl.textContent = '✓ Shared!';
+      sound.playPickup();
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyShareLink('✓ Share sheet unavailable here — link copied instead!');
+});
+
+$('btn-reset-run').addEventListener('click', () => {
+  store.clearActiveRun();
+  sound.playSwitch(false);
+  if (!screenGame.hidden && engine.running) {
+    engine.stop();
+    screenGame.hidden = true;
+    screenHub.hidden = false;
+  }
+  $('btn-reset-run').disabled = true;
+  $('settings-reset-status').textContent = '✓ Saved mid-escape run cleared.';
+  renderHub();
+});
+
+$('btn-reset-arm').addEventListener('click', () => {
+  const profile = store.getActiveProfile();
+  $('reset-confirm-text').textContent = `Reset ALL stars, best times, trophies, and saved escape for ${profile.name}? (Avatar & School Friends are kept.)`;
+  $('reset-confirm-box').hidden = false;
+  $('settings-reset-status').textContent = '';
+  sound.playTick();
+});
+
+$('btn-reset-cancel').addEventListener('click', () => {
+  $('reset-confirm-box').hidden = true;
+});
+
+$('btn-reset-confirm').addEventListener('click', () => {
+  const profile = store.getActiveProfile();
+  store.resetActiveProfileProgress();
+  sound.playSwitch(false);
+  if (!screenGame.hidden && engine.running) {
+    engine.stop();
+    screenGame.hidden = true;
+    screenHub.hidden = false;
+  }
+  $('reset-confirm-box').hidden = true;
+  $('btn-reset-run').disabled = true;
+  $('settings-reset-status').textContent = `✓ All progress reset for ${profile.name}.`;
+  renderHub();
 });
 
 $('interact-pill').addEventListener('click', () => engine.interactWithNearest());

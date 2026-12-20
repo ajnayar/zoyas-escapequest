@@ -26,6 +26,7 @@ A cozy storybook top-down 2D room escape adventure built for **Zoya** (with cust
   - **Multi-Profile Support** (default **Zoya** + add custom players) with auto-save/resume mid-escape.
   - **Avatar Studio** to customize hair, skin tone, outfit, and accessories across all 4 worlds.
   - **Trophy & Artifact Shelf** (12 unlockable trophies + star tracking).
+  - **Settings Page (`⚙️`)**: Cozy Dark Mode toggle, Sound/Music/D-Pad toggles, an offline scannable QR code for iPad/phone installation, Copy Link & Share controls, and safe 2-step Progress Reset (clear saved run only or full profile reset).
   - **Offline Web Audio** sound effects (footsteps, switches, playful barks for Poppy & Miles, chimes) + toggleable cozy music-box melody.
 
 ## Running Locally
