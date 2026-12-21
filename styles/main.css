@@ -2635,6 +2635,125 @@ body[data-mode="dark"] .modal-close:hover {
   justify-content: center;
 }
 
+/* Visual Pattern & Cross-Room Clue Locks */
+.pattern-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.pattern-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 8px;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+
+.pattern-cell {
+  min-width: 58px;
+  height: 58px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.pattern-cell.is-missing {
+  border-style: dashed;
+  border-color: var(--gold);
+  background: rgba(212, 160, 48, 0.16);
+  color: var(--gold);
+}
+
+.choice-btn--pattern {
+  font-size: 1.3rem;
+  min-height: 52px;
+}
+
+.cross-clue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cross-clue-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+
+.cross-clue-row.is-found {
+  border-color: var(--emerald);
+  background: rgba(45, 138, 99, 0.1);
+}
+
+.cross-clue-badge {
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cross-clue-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cross-clue-info strong {
+  font-size: 0.88rem;
+}
+
+.cross-clue-info small {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.cross-clue-val {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+}
+
+.minimap-room.is-travel {
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.minimap-room.is-travel:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+}
+
+.minimap-travel-tag {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--emerald);
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 720px) {
   .difficulty-strip__group--view {

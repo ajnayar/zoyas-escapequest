@@ -100,6 +100,7 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
     } else if (puz.type === 'jigsaw') {
       assert.equal(puz.initialOrder.length, puz.gridSize * puz.gridSize);
       assert.ok(!puz.initialOrder.every((v, i) => v === i), `${scenarioId}/${pid}: jigsaw already solved`);
+      assert.ok([0, 1, 2].includes(puz.artVariant), `${scenarioId}/${pid}: invalid artVariant ${puz.artVariant}`);
     } else if (puz.type === 'targetMath') {
       assert.equal(puz.cards.length, 4);
       assert.ok(Number.isFinite(puz.target));
@@ -112,7 +113,52 @@ function verifyScenario(scenarioId, difficulty, seed, customFriends) {
         assert.equal(new Set(puz.solution[i]).size, n, `${scenarioId}/${pid}: invalid latin row`);
         assert.equal(new Set(puz.solution.map((r) => r[i])).size, n, `${scenarioId}/${pid}: invalid latin col`);
       }
+    } else if (puz.type === 'visualPattern') {
+      assert.equal(puz.choices.length, 4, `${scenarioId}/${pid}: expected 4 pattern choices`);
+      assert.ok(puz.choices.includes(puz.answer), `${scenarioId}/${pid}: answer missing from choices`);
+      if (puz.layout === 'matrix') {
+        assert.equal(puz.matrix.length, 3);
+        assert.equal(puz.matrix[2][2], '?');
+      } else {
+        assert.ok(Array.isArray(puz.sequence) && puz.sequence.length >= 4);
+      }
+    } else if (puz.type === 'crossClueLock') {
+      assert.ok(Array.isArray(puz.parts) && puz.parts.length === 3, `${scenarioId}/${pid}: expected 3 cross-room parts`);
+      assert.ok(puz.answer && puz.answer.length >= 3, `${scenarioId}/${pid}: invalid cross-room code`);
     }
+  }
+
+  // Verify every required item and cross-room clue flag is genuinely obtainable in the world
+  const obtainableItems = new Set();
+  const obtainableFlags = new Set();
+  for (const room of sc.rooms) {
+    for (const l of room.liftables || []) {
+      if (l.hiddenItem) obtainableItems.add(l.hiddenItem.id);
+      if (l.clue?.flag) obtainableFlags.add(l.clue.flag);
+      if (l.rewardFlag) obtainableFlags.add(l.rewardFlag);
+    }
+    for (const obj of room.objects || []) {
+      if (obj.itemId) obtainableItems.add(obj.itemId);
+      if (obj.rewardItem) obtainableItems.add(obj.rewardItem.id);
+      if (obj.rewardFlag) obtainableFlags.add(obj.rewardFlag);
+      if (obj.clue?.flag) obtainableFlags.add(obj.clue.flag);
+    }
+    for (const npc of room.npcs || []) {
+      if (npc.trade?.rewardItem) obtainableItems.add(npc.trade.rewardItem.id);
+      if (npc.trade?.rewardFlag) obtainableFlags.add(npc.trade.rewardFlag);
+    }
+  }
+  for (const room of sc.rooms) {
+    for (const obj of room.objects || []) {
+      if (obj.requiresItem) {
+        assert.ok(obtainableItems.has(obj.requiresItem), `${scenarioId}/${room.id}: unobtainable requiresItem ${obj.requiresItem}`);
+      }
+    }
+  }
+  const masterSeal = sc.puzzles.p_master_seal;
+  assert.ok(masterSeal && masterSeal.type === 'crossClueLock', `${scenarioId}: missing p_master_seal`);
+  for (const part of masterSeal.parts) {
+    assert.ok(obtainableFlags.has(part.flag), `${scenarioId}: cross-room flag ${part.flag} not obtainable`);
   }
 }
 
@@ -123,6 +169,28 @@ for (const meta of SCENARIO_META) {
       verifyScenario(meta.id, diff, 10000 + s * 997);
       totalChecks++;
     }
+  }
+}
+
+// Verify non-repeating history picks fresh riddles/words/jigsaws/patterns on replay
+for (const meta of SCENARIO_META) {
+  const run1 = buildScenario(meta.id, 'cozy', 11111, null, null);
+  const hist = { riddles: [], words: [], jigsaws: [], patterns: [] };
+  for (const p of Object.values(run1.puzzles)) {
+    if (p.type === 'riddle' && p.riddleId) hist.riddles.push(p.riddleId);
+    if (p.type === 'cipher' && p.answer) hist.words.push(p.answer);
+    if (p.type === 'jigsaw' && p.artTheme) hist.jigsaws.push(`${p.artTheme}:${p.artVariant}`);
+    if (p.type === 'visualPattern' && p.patternId) hist.patterns.push(p.patternId);
+  }
+  const run2 = buildScenario(meta.id, 'cozy', 22222, null, hist);
+  if (run1.puzzles.p_riddle_1?.riddleId && run2.puzzles.p_riddle_1?.riddleId) {
+    assert.notEqual(run2.puzzles.p_riddle_1.riddleId, run1.puzzles.p_riddle_1.riddleId, `${meta.id}: repeated same riddle with history`);
+  }
+  if (run1.puzzles.p_jigsaw && run2.puzzles.p_jigsaw) {
+    assert.notEqual(run2.puzzles.p_jigsaw.artVariant, run1.puzzles.p_jigsaw.artVariant, `${meta.id}: repeated same jigsaw artVariant with history`);
+  }
+  if (run1.puzzles.p_cipher && run2.puzzles.p_cipher) {
+    assert.notEqual(run2.puzzles.p_cipher.answer, run1.puzzles.p_cipher.answer, `${meta.id}: repeated same cipher word with history`);
   }
 }
 
@@ -144,4 +212,4 @@ for (const count of [3, 4, 5]) {
 const qrSvg = renderQrSvg('https://ajnayar.github.io/zoyas-escapequest/', 160);
 assert.ok(qrSvg.startsWith('<svg') && qrSvg.includes('<path d="M'), 'QR SVG generation failed');
 
-console.log(`✅ All ${totalChecks} scenario×difficulty×seed checks + custom 3/4/5 school friend checks + offline QR check PASSED!`);
+console.log(`✅ All ${totalChecks} scenario×difficulty×seed checks + non-repetition + bidirectional clues + custom 3/4/5 school friend checks + offline QR check PASSED!`);

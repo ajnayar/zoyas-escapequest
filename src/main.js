@@ -42,7 +42,7 @@ const engine = new EscapeGameEngine($('game-canvas'), $('canvas-stage'), $('fp-s
   onNearestTargetChange: (target) => renderInteractPill(target),
   onToast: (msg) => showToast(msg),
   onOpenPuzzle: (puzzle, _obj, onSolved, onClosed) => {
-    puzzleModal.open(puzzle, onSolved, onClosed);
+    puzzleModal.open(puzzle, onSolved, onClosed, engine.state);
   },
   onOpenInspect: (title, icon, text) => {
     openInspectDialogue(title, icon, text);
@@ -156,7 +156,11 @@ function renderHub() {
 function launchScenario(scenarioId, difficultyId, savedState = null) {
   const profile = store.getActiveProfile();
   const seed = savedState?.seed ?? (Math.floor(Math.random() * 899999) + 100000);
-  const scenario = buildScenario(scenarioId, difficultyId, seed, profile.schoolFriends);
+  const recentHistory = savedState ? null : store.getRecentHistory();
+  const scenario = buildScenario(scenarioId, difficultyId, seed, profile.schoolFriends, recentHistory);
+  if (!savedState) {
+    store.recordScenarioHistory(scenario);
+  }
   const viewMode = store.getSettings().viewMode || 'firstPerson';
   currentRunMeta = { scenarioId, difficultyId };
 
@@ -357,21 +361,40 @@ function openMiniMap() {
   const s = engine.state;
   const body = $('minimap-body');
   body.innerHTML = '';
+  const dlg = $('dialog-map');
   for (const room of s.scenario.rooms) {
     const card = document.createElement('div');
     const isCurrent = room.id === s.currentRoomId;
+    const isVisited = s.visitedRooms ? s.visitedRooms.has(room.id) : isCurrent;
+    const canTravel = !isCurrent && isVisited;
     const roomPuzzles = (room.objects || []).filter((o) => o.puzzleId);
     const solvedHere = roomPuzzles.filter((o) => s.solvedPuzzles.has(o.puzzleId)).length;
-    card.className = 'minimap-room' + (isCurrent ? ' is-current' : '');
+    card.className = 'minimap-room' + (isCurrent ? ' is-current' : '') + (canTravel ? ' is-travel' : '');
     card.innerHTML = `
-      <strong>${isCurrent ? '📍 ' : ''}${escapeHtml(room.name)}</strong>
+      <strong>${isCurrent ? '📍 ' : (isVisited ? '🚪 ' : '🔒 ')}${escapeHtml(room.name)}</strong>
       <small>Puzzles: ${solvedHere} / ${roomPuzzles.length}</small>
       <small>Characters: ${(room.npcs || []).map((n) => n.name).join(', ') || 'Quiet chamber'}</small>
+      ${canTravel ? '<span class="minimap-travel-tag">Tap to fast-travel here ↗</span>' : ''}
     `;
+    if (canTravel) {
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      const doTravel = () => {
+        if (engine.quickTravelToRoom(room.id)) {
+          dlg.close();
+        }
+      };
+      card.addEventListener('click', doTravel);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          doTravel();
+        }
+      });
+    }
     body.appendChild(card);
   }
   engine.setPaused(true);
-  const dlg = $('dialog-map');
   dlg.onclose = () => engine.setPaused(false);
   dlg.showModal();
 }

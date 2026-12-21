@@ -16,15 +16,19 @@ import {
   buildBalanceScalePuzzle,
   buildClockPuzzle,
   buildTargetMathPuzzle,
-  buildJigsawPuzzle
+  buildJigsawPuzzle,
+  buildVisualPatternPuzzle,
+  buildCrossClueLockPuzzle,
+  pickDynamicPuzzle
 } from '../puzzles/generator.js';
 
 function roleTitle(roleId) {
   return (FRIEND_ROLES.find((r) => r.id === roleId) || FRIEND_ROLES[0]).label;
 }
 
-export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_SCHOOL_FRIENDS) {
+export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_SCHOOL_FRIENDS, recentHistory = null) {
   const rng = createRng(seed ^ 0x42c8e7);
+  const usedTrackers = { riddles: new Set(), words: new Set(), patterns: new Set() };
   const friends = (customFriends && customFriends.length >= 3 ? customFriends : DEFAULT_SCHOOL_FRIENDS).slice(0, 5);
   const f0 = friends[0];
   const f1 = friends[1];
@@ -34,14 +38,43 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
 
   const castListText = friends.map((f) => f.name).join(', ');
 
+  const p_master_seal = buildCrossClueLockPuzzle(rng, difficulty, {
+    title: "Principal's Cross-Room Lobby Seal",
+    storyPrompt: 'Combine the 3 school club clues discovered across Homeroom 4B (Room 1), Secret Library (Room 2), and Science Lab (Room 3)!',
+    separator: '-',
+    parts: [
+      {
+        flag: 'sch_clue_homeroom',
+        roomName: 'Homeroom 4B',
+        label: 'Class Time Capsule',
+        generate: (r) => ['BELL', 'STAR', 'BOOK', 'QUIZ'][Math.floor(r() * 4)]
+      },
+      {
+        flag: 'sch_clue_library',
+        roomName: 'Secret Library',
+        label: 'Honor Society Plaque',
+        generate: (r) => Math.floor(r() * 8) + 2
+      },
+      {
+        flag: 'sch_clue_lab',
+        roomName: "Inventor's Science Lab",
+        label: 'Lab Blueprint Notes',
+        generate: (r) => ['A1', 'B4', 'C7', 'E9'][Math.floor(r() * 4)]
+      }
+    ]
+  });
+
   const puzzles = {
-    // Room 1: Homeroom 4B (2 puzzles + Rolling Desks plate trick + Strawberry Cupcake treat)
+    // Room 1: Homeroom 4B (2 puzzles + Rolling Desks plate trick + Strawberry Cupcake + backtracked Time Capsule)
     p_magic: buildMagicSquarePuzzle(rng, difficulty, {
       title: `${f0.name}'s Chalkboard Magic Square`,
       storyPrompt: `${f0.name} spotted a secret math-trick grid on the chalkboard! Fill the missing squares so every row, column, and diagonal adds up to`
     }),
     p_riddle_1: buildRiddlePuzzle(rng, difficulty, {
       title: "Teacher's Desk Riddle Note",
+      theme: 'school',
+      recentRiddles: recentHistory?.riddles,
+      usedRiddles: usedTrackers.riddles,
       pools: {
         cozy: [
           {
@@ -76,7 +109,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
             hint1: 'Look on the teacher\'s desk in geography class — you can spin it with one finger!'
           },
           {
-            q: 'If 5 mystery-club students take 5 minutes to solve 5 riddles each, how many minutes does it take 100 students to solve 100 riddles (one riddle per student, wait: 1 riddle per student)? Wait: if 5 students each solve 1 riddle in 5 minutes, how long does it take 50 students working side-by-side to solve 50 riddles?',
+            q: 'If 5 students each solve 1 riddle in 5 minutes, how many minutes does it take 50 students working side-by-side to solve 50 riddles?',
             answers: ['5', 'five', '5 minutes'],
             hint1: 'Each student works on their own riddle at the exact same time!'
           }
@@ -84,55 +117,85 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
       }
     }),
 
-    // Room 2: Secret Library (3 puzzles + Golden Hall Pass trade)
+    // Room 2: Secret Library (3 puzzles + Golden Hall Pass trade + Honor Plaque)
     p_deduction: buildDeductionLockPuzzle(rng, difficulty, {
       title: 'Secret Library Locker Padlock',
       storyPrompt: `${f1.name} found the hidden club locker! Use pure logic on the clue notes taped to the locker to dial the exact 3-digit code.`
     }),
-    p_order_1: buildOrderLogicPuzzle(rng, difficulty, {
-      title: 'Encyclopedia Shelf Lineup',
-      storyPrompt: 'Four secret reference books unlock the library latch when placed in exact order (Slots 1–4)!',
-      items: [
-        { id: 'b0', name: 'Math Atlas', icon: '📘' },
-        { id: 'b1', name: 'Botany Book', icon: '📗' },
-        { id: 'b2', name: 'History Log', icon: '📙' },
-        { id: 'b3', name: 'Art Album', icon: '📕' }
-      ]
-    }),
+    p_order_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildOrderLogicPuzzle(r, d, {
+        title: 'Encyclopedia Shelf Lineup',
+        storyPrompt: 'Four secret reference books unlock the library latch when placed in exact order (Slots 1–4)!',
+        items: [
+          { id: 'b0', name: 'Math Atlas', icon: '📘' },
+          { id: 'b1', name: 'Botany Book', icon: '📗' },
+          { id: 'b2', name: 'History Log', icon: '📙' },
+          { id: 'b3', name: 'Art Album', icon: '📕' }
+        ]
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Library Book Spine Pattern',
+        storyPrompt: 'Notice the secret sequence of mystery club stickers along the shelf! Pick the missing tile.',
+        icons: ['📚', '✏️', '📐', '🧪', '🏅'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
     p_cipher: buildCipherPuzzle(rng, difficulty, {
       title: 'Bookmark Secret Cipher',
       storyPrompt: 'A coded bookmark inside the mystery shelf reveals the password to the Science Lab!',
-      words: ['RECESS', 'LIBRARY', 'SCIENCE', 'PUZZLE', 'SCHOOL']
+      words: ['RECESS', 'LIBRARY', 'SCIENCE', 'PUZZLE', 'SCHOOL', 'COMPASS', 'LOCKER', 'DIPLOMA'],
+      recentWords: recentHistory?.words,
+      usedWords: usedTrackers.words
     }),
 
-    // Room 3: Inventor's Science Lab (2 puzzles + Timed Bell Lever)
+    // Room 3: Inventor's Science Lab (2 puzzles + Timed Bell Lever + Lab Toolbox Key)
     p_switch: buildSwitchboardPuzzle(rng, difficulty, {
       title: "Inventor's Lab Circuit Board",
       storyPrompt: `${f2.name}'s fuse powered up the board! Flip the linked breaker switches ON and OFF until every lab lamp glows bright gold!`,
       labels: ['1', '2', '3', '4', '5']
     }),
-    p_scale: buildBalanceScalePuzzle(rng, difficulty, {
-      title: 'Chemistry Beaker Scale',
-      symbols: ['⚗️', '🧲', '🔬'],
-      names: ['Blue Beaker', 'Horseshoe Magnet', 'Prism Lens']
-    }),
+    p_scale: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildBalanceScalePuzzle(r, d, {
+        title: 'Chemistry Beaker Scale',
+        symbols: ['⚗️', '🧲', '🔬'],
+        names: ['Blue Beaker', 'Horseshoe Magnet', 'Prism Lens']
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Periodic Magnet Matrix',
+        storyPrompt: `${f2.name} charted a science grid on the bench! Pick the symbol that completes the pattern.`,
+        icons: ['⚗️', '🧲', '🔬', '⚡', '🧪'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 4: Principal's Clock Lobby (3 puzzles -> Front Exit)
+    // Room 4: Principal's Clock Lobby (4 puzzles incl. Master Seal -> Front Exit)
     p_clock: buildClockPuzzle(rng, difficulty, {
       title: "Principal's Dismissal Clock",
       storyPrefix: 'Ring the dismissal bell by setting the Lobby Clock!'
     }),
-    p_math_1: buildTargetMathPuzzle(rng, difficulty, {
-      title: 'Trophy Case Combination Trick',
-      storyPrompt: 'Combine the numbered brass plaques inside the trophy case to hit the secret code!',
-      tokens: '🏅'
-    }),
+    p_math_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildTargetMathPuzzle(r, d, {
+        title: 'Trophy Case Combination Trick',
+        storyPrompt: 'Combine the numbered brass plaques inside the trophy case to hit the secret code!',
+        tokens: '🏅'
+      }),
+      (r, d, rec, used) => buildRiddlePuzzle(r, d, {
+        title: 'Trophy Case Brass Riddle',
+        theme: 'school',
+        recentRiddles: rec?.riddles,
+        usedRiddles: used.riddles
+      })
+    ]),
     p_jigsaw: buildJigsawPuzzle(rng, difficulty, {
       title: 'Painted Campus Mural',
       artTitle: 'School Campus Mural',
       artTheme: 'school',
+      recentJigsaws: recentHistory?.jigsaws,
       storyPrompt: `${(f4 || f3 || f0).name} painted this campus mural — swap the scrambled panels back into place to release the Front Doors!`
-    })
+    }),
+    p_master_seal
   };
 
   const lobbyNpcs = [];
@@ -144,7 +207,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
       customFriend: f3,
       col: 11,
       row: 2,
-      fp: { x: 86, y: 66 },
+      fp: { x: 68, y: 64 },
       pitch: 470,
       trade: {
         wantsItemId: 'cupcake',
@@ -153,7 +216,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           title: `${f3.name}'s Thank-You Clue`,
           text: `${f3.name} cheers: "Yum, strawberry frosting! Remember: in the Trophy Case Math Trick, test multiplying or adding the largest cards first!"`
         },
-        thanksText: `WAIT — is that a Strawberry Cupcake?! You are the best friend EVER!! Let's solve the Dismissal Clock, the Trophy Case Math Trick, and the Campus Mural so we can all celebrate outside!`
+        thanksText: `WAIT — is that a Strawberry Cupcake?! You are the best friend EVER!! Let's solve the Dismissal Clock, the Trophy Case Trick, and the Campus Mural so we can all celebrate outside!`
       },
       getDialogue: (s, { canTrade }) => {
         if (canTrade) {
@@ -164,13 +227,14 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           return { text: `WE DID IT!! Every bell and lock is open! Let's run out the shining Front Exit together!` };
         }
         return {
-          text: `Hey! I made it to the Principal's Clock Lobby! Solve the Dismissal Clock (🕰️), Trophy Case Trick (🏅), and Campus Mural (🖼️). (${s.solvedPuzzles.size}/${total} solved)`
+          text: `Hey! I made it to the Principal's Clock Lobby! Solve the Dismissal Clock (🕰️), Trophy Case Trick (🏅), Campus Mural (🖼️), and the Cross-Room Lobby Seal (🔐). (${s.solvedPuzzles.size}/${total} solved)`
         };
       },
       getHint: (s) => {
         if (!s.solvedPuzzles.has('p_clock')) return 'Check the Dismissal Bell Clock (🕰️) on the left!';
-        if (!s.solvedPuzzles.has('p_math_1')) return 'Try the Trophy Case Combination Trick (🏅) in the middle!';
-        if (!s.solvedPuzzles.has('p_jigsaw')) return 'Restore the Painted Campus Mural (🖼️) on the wall!';
+        if (!s.solvedPuzzles.has('p_math_1')) return 'Try the Trophy Case Combination Trick (🏅) below the trophies!';
+        if (!s.solvedPuzzles.has('p_jigsaw')) return 'Restore the Painted Campus Mural (🖼️) on the center wall!';
+        if (!s.solvedPuzzles.has('p_master_seal')) return 'Grab the Capsule Key from the Lab Toolbox, open the Homeroom Time Capsule, and enter the 3 room codes!';
         return 'Walk right through the golden Front Exit!';
       }
     });
@@ -183,7 +247,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
       customFriend: f4,
       col: 11,
       row: 6,
-      fp: { x: 56, y: 74 },
+      fp: { x: 50, y: 74 },
       pitch: 520,
       getDialogue: () => ({
         text: `I stayed by the Painted Campus Mural to make sure none of the pieces went missing! Start with the bright blue sky pieces at the top and the green grass along the bottom!`
@@ -215,7 +279,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
       ],
       platesFlag: 'school_desks_aligned',
       platesStationName: 'Align Rolling Desks',
-      platesFp: { x: 52, y: 78 },
+      platesFp: { x: 50, y: 82 },
       platesPrompt: 'Slide both Rolling Desks (🪑) onto the two golden Star Mats (⭐) to unlock the Secret Library door!',
       platesRewardToast: 'CLICK! Both rolling desks snap onto the star mats!',
       blocks: [
@@ -228,7 +292,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           col: 13,
           row: 4,
           label: 'Secret Library',
-          fp: { x: 77, y: 50 },
+          fp: { x: 84, y: 48 },
           toRoom: 'library',
           toCol: 1,
           toRow: 4,
@@ -244,7 +308,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'backpack_cubby',
           col: 11,
           row: 7,
-          fp: { x: 91, y: 70 },
+          fp: { x: 91, y: 74 },
           name: 'Backpack Cubby',
           icon: '🎒',
           hiddenItem: {
@@ -260,7 +324,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_teacher_desk',
           col: 2,
           row: 6,
-          fp: { x: 24, y: 66 },
+          fp: { x: 24, y: 58 },
           name: "Teacher's Desk Riddle",
           icon: '🍎',
           puzzleId: 'p_riddle_1',
@@ -271,12 +335,34 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_chalkboard',
           col: 2,
           row: 2,
-          fp: { x: 46, y: 34 },
+          fp: { x: 48, y: 36 },
           name: 'Chalkboard Math Grid',
           icon: '🧮',
           puzzleId: 'p_magic',
           alwaysLabel: true,
           rewardToast: `${f0.name} cheers! Chalkboard Magic Square solved!`
+        },
+        {
+          id: 'obj_time_capsule',
+          col: 5,
+          row: 6,
+          fp: { x: 30, y: 46 },
+          name: 'Class Time Capsule',
+          icon: '🧰',
+          requiresItem: 'capsule_brass_key',
+          missingItemMessage: 'Locked with a brass Science Lab emblem! Search the Science Lab Toolbox forward in Room 3 for the Capsule Brass Key, then travel back here.',
+          unlockMessage: 'CLICK! The Capsule Brass Key opens Homeroom 4B\'s Time Capsule!',
+          rewardItem: {
+            id: 'principal_seal_token',
+            name: "Principal's Seal Token",
+            icon: '🎟️',
+            desc: 'Unlocks the Cross-Room Lobby Seal in Room 4!'
+          },
+          clue: {
+            flag: 'sch_clue_homeroom',
+            title: 'Time Capsule Secret Code (Clue 1)',
+            text: `Inside sits the 🎟️ Principal's Seal Token! Taped inside the lid is Homeroom Clue 1: "${p_master_seal.parts[0].value}".`
+          }
         }
       ],
       npcs: [
@@ -338,7 +424,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           col: 7,
           row: 0,
           label: 'Science Lab',
-          fp: { x: 56, y: 50 },
+          fp: { x: 49, y: 46 },
           toRoom: 'lab',
           toCol: 7,
           toRow: 7,
@@ -353,7 +439,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'reading_mat',
           col: 11,
           row: 6,
-          fp: { x: 82, y: 78 },
+          fp: { x: 89, y: 78 },
           name: 'Reading Corner Cushion',
           icon: '🛋️',
           hiddenItem: {
@@ -369,7 +455,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_book_stack',
           col: 2,
           row: 2,
-          fp: { x: 23, y: 46 },
+          fp: { x: 20, y: 64 },
           name: 'Encyclopedia Shelf',
           icon: '📚',
           puzzleId: 'p_order_1',
@@ -380,7 +466,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_bookmark_cipher',
           col: 5,
           row: 2,
-          fp: { x: 40, y: 46 },
+          fp: { x: 28, y: 38 },
           name: 'Coded Bookmark',
           icon: '🔖',
           puzzleId: 'p_cipher',
@@ -391,12 +477,25 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_locker_lock',
           col: 11,
           row: 2,
-          fp: { x: 76, y: 48 },
+          fp: { x: 72, y: 50 },
           name: 'Club Locker Padlock',
           icon: '🔐',
           puzzleId: 'p_deduction',
           alwaysLabel: true,
           rewardToast: 'Snap! The club locker sprang open!'
+        },
+        {
+          id: 'obj_honor_plaque',
+          col: 8,
+          row: 2,
+          fp: { x: 60, y: 42 },
+          name: 'Honor Society Plaque',
+          icon: '🏅',
+          clue: {
+            flag: 'sch_clue_library',
+            title: 'Honor Society Plaque (Clue 2)',
+            text: `Engraved on the golden library plaque is Clue 2 for the Lobby Master Seal: "${p_master_seal.parts[1].value}".`
+          }
         }
       ],
       npcs: [
@@ -407,7 +506,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           customFriend: f1,
           col: 5,
           row: 6,
-          fp: { x: 34, y: 72 },
+          fp: { x: 62, y: 68 },
           pitch: 440,
           trade: {
             wantsItemId: 'hall_pass',
@@ -461,10 +560,31 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'sw_school_bell',
           col: 9,
           row: 2,
-          fp: { x: 68, y: 44 },
+          fp: { x: 72, y: 44 },
           name: 'Timed Bell Lever',
           timed: true,
           message: 'BRRRING! The lobby security shutter lifts — enter the Clock Lobby before it drops!'
+        }
+      ],
+      liftables: [
+        {
+          id: 'lab_toolbox',
+          col: 11,
+          row: 6,
+          fp: { x: 84, y: 78 },
+          name: 'Inventor Brass Toolbox',
+          icon: '🧰',
+          hiddenItem: {
+            id: 'capsule_brass_key',
+            name: 'Capsule Brass Key',
+            icon: '🗝️',
+            desc: 'Travel BACK to Homeroom 4B to unlock the Class Time Capsule!'
+          },
+          clue: {
+            flag: 'sch_clue_lab',
+            title: 'Lab Blueprint Notes (Clue 3)',
+            text: `Inside the toolbox lies the 🗝️ Capsule Brass Key (for Homeroom 4B back in Room 1) plus Science Lab Clue 3: "${p_master_seal.parts[2].value}".`
+          }
         }
       ],
       doors: [
@@ -483,7 +603,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           col: 13,
           row: 4,
           label: 'Clock Lobby',
-          fp: { x: 80, y: 50 },
+          fp: { x: 89, y: 54 },
           toRoom: 'lobby',
           toCol: 1,
           toRow: 4,
@@ -499,7 +619,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_lab_circuit',
           col: 4,
           row: 2,
-          fp: { x: 28, y: 40 },
+          fp: { x: 14, y: 40 },
           name: 'Lab Circuit Board',
           icon: '⚡',
           requiresItem: 'lab_fuse',
@@ -513,7 +633,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_lab_scale',
           col: 7,
           row: 4,
-          fp: { x: 48, y: 60 },
+          fp: { x: 50, y: 62 },
           name: 'Chemistry Beaker Scale',
           icon: '⚖️',
           puzzleId: 'p_scale',
@@ -529,19 +649,19 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           customFriend: f2,
           col: 3,
           row: 5,
-          fp: { x: 24, y: 74 },
+          fp: { x: 30, y: 66 },
           pitch: 370,
           getDialogue: (s) => {
             if (s.solvedPuzzles.has('p_switch') && s.solvedPuzzles.has('p_scale')) {
-              return { text: `Genius lab work! Now pull the Timed Bell Lever on the pillar and step into the Principal's Clock Lobby!` };
+              return { text: `Genius lab work! Grab the Capsule Key in the Toolbox, pull the Timed Bell Lever, and step into the Clock Lobby!` };
             }
             return {
-              text: `Welcome to the Inventor's Lab! Plug ${f1.name}'s Lab Fuse into the Circuit Board (⚡) and balance the Chemistry Beaker Scale (⚖️)!`
+              text: `Welcome to the Inventor's Lab! Plug ${f1.name}'s Lab Fuse into the Circuit Board (⚡), solve the Chemistry Beaker Station (⚖️), and check the Toolbox (🧰)!`
             };
           },
           getHint: (s) => {
             if (!s.solvedPuzzles.has('p_switch')) return `Bring the Lab Fuse from ${f1.name} to the Circuit Board (⚡)!`;
-            if (!s.solvedPuzzles.has('p_scale')) return 'Solve the Chemistry Beaker Scale (⚖️) on the lab bench!';
+            if (!s.solvedPuzzles.has('p_scale')) return 'Solve the Chemistry Beaker Station (⚖️) on the lab bench!';
             return 'Flip the Timed Bell Lever (🎚️) on the right pillar and enter the Clock Lobby!';
           }
         }
@@ -579,11 +699,11 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           col: 13,
           row: 4,
           label: 'FRONT EXIT',
-          fp: { x: 72, y: 50 },
+          fp: { x: 86, y: 54 },
           isExit: true,
           lock: {
             allPuzzles: Object.keys(puzzles),
-            hintText: 'The Front School Doors unlock once all 10 Mystery School puzzles are solved!'
+            hintText: `The Front School Doors unlock once all ${Object.keys(puzzles).length} Mystery School puzzles (including the Cross-Room Lobby Seal) are solved!`
           }
         }
       ],
@@ -592,7 +712,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_lobby_clock',
           col: 4,
           row: 2,
-          fp: { x: 24, y: 40 },
+          fp: { x: 11, y: 40 },
           name: 'Dismissal Bell Clock',
           icon: '🕰️',
           puzzleId: 'p_clock',
@@ -603,7 +723,7 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_trophy_math',
           col: 7,
           row: 2,
-          fp: { x: 40, y: 54 },
+          fp: { x: 33, y: 54 },
           name: 'Trophy Case Trick',
           icon: '🏅',
           puzzleId: 'p_math_1',
@@ -614,12 +734,26 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
           id: 'obj_school_mural',
           col: 7,
           row: 6,
-          fp: { x: 55, y: 36 },
+          fp: { x: 50, y: 40 },
           name: 'School Campus Mural',
           icon: '🖼️',
           puzzleId: 'p_jigsaw',
           alwaysLabel: true,
           rewardToast: 'The campus mural snaps back into place!'
+        },
+        {
+          id: 'obj_lobby_seal',
+          col: 10,
+          row: 2,
+          fp: { x: 74, y: 66 },
+          name: 'Cross-Room Lobby Seal',
+          icon: '🔐',
+          requiresItem: 'principal_seal_token',
+          missingItemMessage: 'Needs the 🎟️ Principal Seal Token! Find the Capsule Key in the Lab Toolbox, travel back to Homeroom 4B to open the Time Capsule, then return here!',
+          unlockMessage: 'The Principal\'s Seal Token clicks in! Combine the 3 codes from Homeroom, Library & Science Lab.',
+          puzzleId: 'p_master_seal',
+          alwaysLabel: true,
+          rewardToast: 'DING! All school mystery locks click wide open!'
         }
       ],
       npcs: lobbyNpcs
@@ -629,13 +763,13 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
   return {
     id: 'school',
     title: 'Mystery School After-Hours',
-    subtitle: `Your School Friends (${friends.length}) · 4 Rooms · 10 Puzzles`,
+    subtitle: `Your School Friends (${friends.length}) · 4 Rooms · 11 Puzzles`,
     theme: 'school',
     seed,
     startRoomId: 'homeroom',
     castNames: friends.map((f) => f.name),
-    description: `Team up with ${castListText} after Mystery Club! Solve magic squares, riddles, locker codes, circuits, beaker scales, dismissal clocks & the campus mural.`,
-    introJournal: `You and your friends (${castListText}) got locked in after Mystery Club! Solve every riddle, trick, and treat trade across all 4 school rooms.`,
+    description: `Team up with ${castListText} after Mystery Club! Solve magic squares, riddles, locker codes, circuits, murals, and cross-room clues.`,
+    introJournal: `You and your friends (${castListText}) got locked in after Mystery Club! Travel back & forth across all 4 school rooms to gather clues and escape.`,
     endingStory: `DING-DONG! The big front doors burst open to golden afternoon sunshine! ${castListText} all high-five you and present the Golden School Bell Trophy!`,
     puzzles,
     rooms,
@@ -647,12 +781,12 @@ export function createSchoolScenario(difficulty, seed, customFriends = DEFAULT_S
         return `Find ${f1.name}'s Hall Pass & solve the Library Shelves, Bookmark Cipher & Locker Padlock!`;
       }
       if (!['p_switch', 'p_scale'].every((id) => s.solvedPuzzles.has(id))) {
-        return `Power up ${f2.name}'s Lab Circuit Board & balance the Chemistry Beaker Scale!`;
+        return `Power up ${f2.name}'s Lab Circuit Board, check the Toolbox & solve the Beaker Station!`;
       }
       if (s.solvedPuzzles.size < Object.keys(puzzles).length) {
-        return 'Solve the Dismissal Clock, Trophy Case Trick & Campus Mural in the Clock Lobby!';
+        return 'Solve the Lobby puzzles and travel between Homeroom, Library & Lab to unlock the Lobby Seal!';
       }
-      return 'All 10 school locks solved! Walk out the shining Front Exit!';
+      return 'All 11 school locks solved! Walk out the shining Front Exit!';
     }
   };
 }

@@ -31,8 +31,9 @@ export class PuzzleModalController {
     this.hintBtn.addEventListener('click', () => this.revealNextHint());
   }
 
-  open(puzzle, onSolved, onClosed) {
+  open(puzzle, onSolved, onClosed, gameState = null) {
     this.currentPuzzle = puzzle;
+    this.gameState = gameState;
     this.hintStep = 0;
     this.onSolved = onSolved;
     this.onClosed = onClosed;
@@ -143,6 +144,12 @@ export class PuzzleModalController {
         break;
       case 'plateAlign':
         this.renderPlateAlign(puzzle);
+        break;
+      case 'visualPattern':
+        this.renderVisualPattern(puzzle);
+        break;
+      case 'crossClueLock':
+        this.renderCrossClueLock(puzzle);
         break;
     }
   }
@@ -538,7 +545,7 @@ export class PuzzleModalController {
   renderJigsaw(puzzle) {
     const n = puzzle.gridSize;
     const sizePx = 300;
-    const sourceCanvas = createJigsawPainting(puzzle.artTheme, sizePx);
+    const sourceCanvas = createJigsawPainting(puzzle.artTheme, puzzle.artVariant || 0, sizePx);
 
     const order = [...puzzle.initialOrder];
     let selectedIdx = null;
@@ -938,6 +945,101 @@ export class PuzzleModalController {
     this.stageEl.append(gridEl, ctrlRow, resetBtn);
   }
 
+  /* ---- 13. Visual Shape & Symbol Pattern ---- */
+  renderVisualPattern(puzzle) {
+    if (puzzle.layout === 'matrix' && Array.isArray(puzzle.matrix)) {
+      const mat = document.createElement('div');
+      mat.className = 'pattern-matrix';
+      for (const row of puzzle.matrix) {
+        for (const cellVal of row) {
+          const cell = document.createElement('div');
+          cell.className = 'pattern-cell' + (cellVal === '?' ? ' is-missing' : '');
+          cell.textContent = cellVal;
+          mat.appendChild(cell);
+        }
+      }
+      this.stageEl.appendChild(mat);
+    } else {
+      const strip = document.createElement('div');
+      strip.className = 'pattern-sequence';
+      for (const item of puzzle.sequence || []) {
+        const tile = document.createElement('div');
+        tile.className = 'pattern-cell';
+        tile.textContent = item;
+        strip.appendChild(tile);
+      }
+      const missing = document.createElement('div');
+      missing.className = 'pattern-cell is-missing';
+      missing.textContent = '?';
+      strip.appendChild(missing);
+      this.stageEl.appendChild(strip);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'choice-grid';
+    for (const ch of puzzle.choices || []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-btn choice-btn--pattern';
+      btn.textContent = ch;
+      btn.addEventListener('click', () => {
+        if (ch === puzzle.answer) {
+          btn.classList.add('is-correct');
+          this.triggerWin('Pattern solved! You spotted the exact visual rule.');
+        } else {
+          btn.classList.add('is-wrong');
+          this.triggerWrong('Not quite! Check how each tile shifts from one step to the next.');
+        }
+      });
+      grid.appendChild(btn);
+    }
+    this.stageEl.appendChild(grid);
+  }
+
+  /* ---- 14. Cross-Room Clue Combination Lock ---- */
+  renderCrossClueLock(puzzle) {
+    const list = document.createElement('div');
+    list.className = 'cross-clue-list';
+    const parts = puzzle.parts || [];
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const found = Boolean(this.gameState && this.gameState.flags && this.gameState.flags.has(part.flag));
+      const row = document.createElement('div');
+      row.className = 'cross-clue-row' + (found ? ' is-found' : ' is-missing');
+      const badge = document.createElement('span');
+      badge.className = 'cross-clue-badge';
+      badge.textContent = found ? `✅ Clue ${i + 1}` : `🔒 Clue ${i + 1}`;
+
+      const info = document.createElement('div');
+      info.className = 'cross-clue-info';
+      const title = document.createElement('strong');
+      title.textContent = `${part.roomName} — ${part.label}`;
+      const detail = document.createElement('small');
+      detail.textContent = found
+        ? `Discovered code piece: ${part.value}`
+        : `Travel back & forth to ${part.roomName} to inspect the ${part.label}.`;
+      info.append(title, detail);
+
+      const valPill = document.createElement('span');
+      valPill.className = 'cross-clue-val';
+      valPill.textContent = found ? part.value : '?';
+
+      row.append(badge, info, valPill);
+      list.appendChild(row);
+    }
+    this.stageEl.appendChild(list);
+
+    const normalize = (str) => String(str || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const expected = normalize(puzzle.answer);
+    this.appendAnswerForm(`Combine the ${parts.length} clues (e.g. ${parts.map((p) => (this.gameState?.flags?.has(p.flag) ? p.value : '?')).join(puzzle.separator || '')})...`, (val) => {
+      if (normalize(val) === expected) {
+        this.triggerWin('All room clues aligned! The master lock clicks open!');
+      } else {
+        this.triggerWrong('That combined code does not match yet — check your Clues Journal or revisit earlier/later rooms!');
+      }
+    });
+  }
+
   appendAnswerForm(placeholder, onSubmit, inputMode = 'text') {
     const form = document.createElement('form');
     form.className = 'answer-row';
@@ -965,15 +1067,16 @@ export class PuzzleModalController {
 
 /**
  * Generates bespoke, colorful, clearly directional 300x300 paintings
- * so every jigsaw tile has clear visual landmarks and corner borders.
+ * (3 distinct variants per world) so replays stay fresh and corners stay readable.
  */
-function createJigsawPainting(theme, size) {
+function createJigsawPainting(theme, variant = 0, size = 300) {
+  const v = ((Number(variant) || 0) % 3 + 3) % 3;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d');
 
-  // Outer ornamental corner frame (super helpful visual cue for corners/edges!)
+  // Outer ornamental corner frame (helpful visual cue for corners/edges)
   const drawFrame = (bg1, bg2, border) => {
     const grad = ctx.createLinearGradient(0, 0, size, size);
     grad.addColorStop(0, bg1);
@@ -988,106 +1091,149 @@ function createJigsawPainting(theme, size) {
   };
 
   if (theme === 'wizard') {
-    drawFrame('#261d3a', '#5c2c38', '#eab338');
-    // Golden crescent moon top-left, glowing star top-right
-    ctx.fillStyle = '#fae084';
-    ctx.beginPath(); ctx.arc(62, 62, 24, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2f213d';
-    ctx.beginPath(); ctx.arc(72, 56, 20, 0, Math.PI * 2); ctx.fill();
-    // Shield crest in center
-    ctx.fillStyle = '#9e2a2b';
-    ctx.beginPath();
-    ctx.moveTo(150, 74); ctx.lineTo(222, 100); ctx.lineTo(208, 198); ctx.lineTo(150, 244); ctx.lineTo(92, 198); ctx.lineTo(78, 100);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 6; ctx.stroke();
-    // Quarter colors
-    ctx.fillStyle = '#2a6f4e';
-    ctx.fillRect(150, 100, 56, 62);
-    ctx.fillStyle = '#2c5482';
-    ctx.fillRect(94, 162, 56, 46);
-    // Golden owl & wand center
-    ctx.font = '68px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🦉', 150, 154);
-    ctx.font = '32px sans-serif';
-    ctx.fillText('✨', 238, 62);
-    ctx.fillText('🪄', 62, 240);
-    ctx.fillText('🔑', 238, 240);
+    if (v === 0) {
+      drawFrame('#261d3a', '#5c2c38', '#eab338');
+      ctx.fillStyle = '#fae084';
+      ctx.beginPath(); ctx.arc(62, 62, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2f213d';
+      ctx.beginPath(); ctx.arc(72, 56, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9e2a2b';
+      ctx.beginPath();
+      ctx.moveTo(150, 74); ctx.lineTo(222, 100); ctx.lineTo(208, 198); ctx.lineTo(150, 244); ctx.lineTo(92, 198); ctx.lineTo(78, 100);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = '#2a6f4e'; ctx.fillRect(150, 100, 56, 62);
+      ctx.fillStyle = '#2c5482'; ctx.fillRect(94, 162, 56, 46);
+      ctx.font = '68px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🦉', 150, 154);
+      ctx.font = '32px sans-serif';
+      ctx.fillText('✨', 238, 62); ctx.fillText('🪄', 62, 240); ctx.fillText('🔑', 238, 240);
+    } else if (v === 1) {
+      drawFrame('#102542', '#2b193d', '#8ecae6');
+      ctx.fillStyle = '#1b3b6f';
+      ctx.beginPath(); ctx.arc(150, 150, 96, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f4d35e'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,235,160,0.45)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(150, 54); ctx.lineTo(150, 246); ctx.moveTo(54, 150); ctx.lineTo(246, 150); ctx.stroke();
+      ctx.font = '56px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🔮', 150, 150);
+      ctx.font = '34px sans-serif';
+      ctx.fillText('🌙', 64, 62); ctx.fillText('☄️', 236, 64); ctx.fillText('⭐', 64, 238); ctx.fillText('🪐', 236, 238);
+    } else {
+      drawFrame('#23162b', '#4d2822', '#e09f3e');
+      ctx.fillStyle = '#6f1d1b'; ctx.fillRect(60, 165, 180, 75);
+      ctx.fillStyle = '#4a4e69'; ctx.fillRect(72, 110, 156, 60);
+      ctx.fillStyle = '#38b000';
+      ctx.beginPath(); ctx.arc(150, 134, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '54px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🧪', 150, 136);
+      ctx.font = '32px sans-serif';
+      ctx.fillText('🔥', 64, 240); ctx.fillText('🕯️', 236, 240); ctx.fillText('📜', 66, 64); ctx.fillText('⚡', 234, 64);
+    }
   } else if (theme === 'smuggler') {
-    drawFrame('#236477', '#1a4959', '#e5c176');
-    // Sunlit island shape
-    ctx.fillStyle = '#e8d29d';
-    ctx.beginPath();
-    ctx.ellipse(152, 162, 92, 74, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#5f9452';
-    ctx.beginPath();
-    ctx.ellipse(142, 152, 66, 48, 0.1, 0, Math.PI * 2);
-    ctx.fill();
-    // Dashed treasure trail
-    ctx.strokeStyle = '#8c2d23';
-    ctx.lineWidth = 5;
-    ctx.setLineDash([8, 7]);
-    ctx.beginPath(); ctx.moveTo(80, 210); ctx.quadraticCurveTo(130, 180, 185, 130); ctx.stroke();
-    ctx.setLineDash([]);
-    // Big Red X
-    ctx.strokeStyle = '#c43227'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(174, 114); ctx.lineTo(204, 144); ctx.moveTo(204, 114); ctx.lineTo(174, 144); ctx.stroke();
-    // Compass & Boat
-    ctx.font = '44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('⛵', 64, 72);
-    ctx.fillText('🏰', 124, 138);
-    ctx.fillText('🧭', 236, 236);
-    ctx.fillText('🐕', 72, 234);
+    if (v === 0) {
+      drawFrame('#236477', '#1a4959', '#e5c176');
+      ctx.fillStyle = '#e8d29d';
+      ctx.beginPath(); ctx.ellipse(152, 162, 92, 74, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5f9452';
+      ctx.beginPath(); ctx.ellipse(142, 152, 66, 48, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#8c2d23'; ctx.lineWidth = 5; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.moveTo(80, 210); ctx.quadraticCurveTo(130, 180, 185, 130); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#c43227'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(174, 114); ctx.lineTo(204, 144); ctx.moveTo(204, 114); ctx.lineTo(174, 144); ctx.stroke();
+      ctx.font = '44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⛵', 64, 72); ctx.fillText('🏰', 124, 138); ctx.fillText('🧭', 236, 236); ctx.fillText('🐕', 72, 234);
+    } else if (v === 1) {
+      drawFrame('#173f5f', '#20639b', '#f6d55c');
+      ctx.fillStyle = '#3caea3'; ctx.fillRect(22, 186, size - 44, 92);
+      ctx.fillStyle = '#f4a261'; ctx.fillRect(118, 92, 64, 118);
+      ctx.fillStyle = '#e76f51';
+      ctx.beginPath(); ctx.moveTo(110, 92); ctx.lineTo(150, 52); ctx.lineTo(190, 92); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 241, 145, 0.45)';
+      ctx.beginPath(); ctx.moveTo(150, 74); ctx.lineTo(268, 42); ctx.lineTo(268, 126); ctx.closePath(); ctx.fill();
+      ctx.font = '38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🔦', 66, 70); ctx.fillText('🌊', 74, 240); ctx.fillText('⚓', 234, 238); ctx.fillText('🦀', 150, 248);
+    } else {
+      drawFrame('#3c2415', '#6b4226', '#d4a373');
+      ctx.fillStyle = '#7f4f24'; ctx.fillRect(58, 116, 184, 116);
+      ctx.fillStyle = '#9c6644';
+      ctx.beginPath(); ctx.ellipse(150, 116, 92, 38, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#f4d35e'; ctx.fillRect(58, 134, 184, 14); ctx.fillRect(138, 116, 24, 48);
+      ctx.font = '46px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💎', 150, 90);
+      ctx.font = '34px sans-serif';
+      ctx.fillText('🗺️', 64, 64); ctx.fillText('🪙', 236, 64); ctx.fillText('🗝️', 64, 250); ctx.fillText('🧺', 236, 250);
+    }
   } else if (theme === 'school') {
-    drawFrame('#fdf3d7', '#e9d8a6', '#245542');
-    // Blue sky strip & green lawn
-    ctx.fillStyle = '#8ecae6'; ctx.fillRect(20, 20, size - 40, 120);
-    ctx.fillStyle = '#6ba368'; ctx.fillRect(20, 200, size - 40, 80);
-    // Schoolhouse
-    ctx.fillStyle = '#b84a39'; ctx.fillRect(72, 112, 156, 98);
-    ctx.fillStyle = '#2f4538';
-    ctx.beginPath(); ctx.moveTo(58, 116); ctx.lineTo(150, 52); ctx.lineTo(242, 116); ctx.closePath(); ctx.fill();
-    // Clock & Door & Windows
-    ctx.fillStyle = '#fff9e6'; ctx.beginPath(); ctx.arc(150, 92, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#5c3420'; ctx.fillRect(132, 158, 36, 52);
-    ctx.fillStyle = '#ffe58f';
-    ctx.fillRect(88, 134, 28, 30); ctx.fillRect(184, 134, 28, 30);
-    ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('☀️', 64, 58);
-    ctx.fillText('🔔', 238, 60);
-    ctx.fillText('📚', 74, 242);
-    ctx.fillText('🔬', 228, 242);
+    if (v === 0) {
+      drawFrame('#fdf3d7', '#e9d8a6', '#245542');
+      ctx.fillStyle = '#8ecae6'; ctx.fillRect(20, 20, size - 40, 120);
+      ctx.fillStyle = '#6ba368'; ctx.fillRect(20, 200, size - 40, 80);
+      ctx.fillStyle = '#b84a39'; ctx.fillRect(72, 112, 156, 98);
+      ctx.fillStyle = '#2f4538';
+      ctx.beginPath(); ctx.moveTo(58, 116); ctx.lineTo(150, 52); ctx.lineTo(242, 116); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff9e6'; ctx.beginPath(); ctx.arc(150, 92, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5c3420'; ctx.fillRect(132, 158, 36, 52);
+      ctx.fillStyle = '#ffe58f'; ctx.fillRect(88, 134, 28, 30); ctx.fillRect(184, 134, 28, 30);
+      ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☀️', 64, 58); ctx.fillText('🔔', 238, 60); ctx.fillText('📚', 74, 242); ctx.fillText('🔬', 228, 242);
+    } else if (v === 1) {
+      drawFrame('#f4ede2', '#d7c7ad', '#1d4e3f');
+      ctx.fillStyle = '#1b4332'; ctx.fillRect(46, 52, 208, 132);
+      ctx.strokeStyle = '#996231'; ctx.lineWidth = 8; ctx.strokeRect(46, 52, 208, 132);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('A + B = ★', 150, 102);
+      ctx.fillStyle = '#ffd166'; ctx.fillText('CLUB KEY', 150, 144);
+      ctx.font = '34px sans-serif';
+      ctx.fillText('✏️', 68, 238); ctx.fillText('📐', 150, 238); ctx.fillText('🎒', 232, 238);
+    } else {
+      drawFrame('#e0fbfc', '#98c1d9', '#3d5a80');
+      ctx.fillStyle = '#293241'; ctx.fillRect(62, 182, 176, 56);
+      ctx.fillStyle = '#ee6c4d'; ctx.beginPath(); ctx.arc(106, 128, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#06d6a0'; ctx.beginPath(); ctx.arc(196, 132, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🧬', 150, 84);
+      ctx.font = '32px sans-serif';
+      ctx.fillText('🔬', 66, 66); ctx.fillText('⚗️', 234, 66); ctx.fillText('🏆', 150, 210);
+    }
   } else {
-    // Poppy & Miles Royal Portrait!
-    drawFrame('#fae6c0', '#d8e8b8', '#c76444');
-    // Sunburst arch
-    ctx.fillStyle = '#fff7e0';
-    ctx.beginPath(); ctx.arc(150, 154, 102, 0, Math.PI * 2); ctx.fill();
-    // Poppy (left golden dog)
-    ctx.fillStyle = '#e5a952';
-    ctx.beginPath(); ctx.arc(108, 162, 38, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c4812d';
-    ctx.beginPath(); ctx.ellipse(74, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(142, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#231812';
-    ctx.beginPath(); ctx.arc(96, 156, 4.5, 0, Math.PI * 2); ctx.arc(120, 156, 4.5, 0, Math.PI * 2); ctx.arc(108, 170, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d9534f';
-    ctx.beginPath(); ctx.arc(126, 128, 8, 0, Math.PI * 2); ctx.fill();
-    // Miles (right spotted cream/brown dog)
-    ctx.fillStyle = '#f7f2e8';
-    ctx.beginPath(); ctx.arc(194, 162, 38, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#7c4f2d';
-    ctx.beginPath(); ctx.arc(180, 154, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6e4527';
-    ctx.beginPath(); ctx.ellipse(160, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(228, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#231812';
-    ctx.beginPath(); ctx.arc(182, 156, 4.5, 0, Math.PI * 2); ctx.arc(206, 156, 4.5, 0, Math.PI * 2); ctx.arc(194, 170, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#297978'; ctx.fillRect(172, 198, 44, 10);
-    // Crown & paws
-    ctx.font = '42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('👑', 150, 74);
-    ctx.font = '28px sans-serif';
-    ctx.fillText('🐾', 60, 62); ctx.fillText('🦴', 240, 62);
-    ctx.fillText('🌻', 62, 244); ctx.fillText('🌻', 238, 244);
+    if (v === 0) {
+      drawFrame('#fae6c0', '#d8e8b8', '#c76444');
+      ctx.fillStyle = '#fff7e0'; ctx.beginPath(); ctx.arc(150, 154, 102, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e5a952'; ctx.beginPath(); ctx.arc(108, 162, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c4812d'; ctx.beginPath(); ctx.ellipse(74, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(142, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#231812'; ctx.beginPath(); ctx.arc(96, 156, 4.5, 0, Math.PI * 2); ctx.arc(120, 156, 4.5, 0, Math.PI * 2); ctx.arc(108, 170, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d9534f'; ctx.beginPath(); ctx.arc(126, 128, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f7f2e8'; ctx.beginPath(); ctx.arc(194, 162, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7c4f2d'; ctx.beginPath(); ctx.arc(180, 154, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6e4527'; ctx.beginPath(); ctx.ellipse(160, 164, 12, 24, 0.2, 0, Math.PI * 2); ctx.ellipse(228, 164, 12, 24, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#231812'; ctx.beginPath(); ctx.arc(182, 156, 4.5, 0, Math.PI * 2); ctx.arc(206, 156, 4.5, 0, Math.PI * 2); ctx.arc(194, 170, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#297978'; ctx.fillRect(172, 198, 44, 10);
+      ctx.font = '42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👑', 150, 74);
+      ctx.font = '28px sans-serif';
+      ctx.fillText('🐾', 60, 62); ctx.fillText('🦴', 240, 62); ctx.fillText('🌻', 62, 244); ctx.fillText('🌻', 238, 244);
+    } else if (v === 1) {
+      drawFrame('#d8f3dc', '#95d5b2', '#40916c');
+      ctx.fillStyle = '#74c69d'; ctx.fillRect(20, 170, size - 40, 110);
+      ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(230, 72, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9e2a2b';
+      ctx.beginPath(); ctx.arc(150, 156, 56, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(94, 156, 112, 22);
+      ctx.font = '44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⛲', 150, 148);
+      ctx.font = '32px sans-serif';
+      ctx.fillText('🌷', 68, 232); ctx.fillText('🦋', 68, 72); ctx.fillText('🌻', 232, 232); ctx.fillText('🐦', 150, 66);
+    } else {
+      drawFrame('#fff1e6', '#fde2e4', '#e07a5f');
+      ctx.fillStyle = '#f2cc8f'; ctx.beginPath(); ctx.ellipse(150, 188, 92, 46, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e07a5f'; ctx.fillRect(96, 134, 108, 52);
+      ctx.font = '56px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🧺', 150, 144);
+      ctx.font = '34px sans-serif';
+      ctx.fillText('🍪', 66, 72); ctx.fillText('🦴', 234, 72); ctx.fillText('🐶', 72, 238); ctx.fillText('🐾', 230, 238);
+    }
   }
   return c;
 }

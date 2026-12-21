@@ -14,20 +14,53 @@ import {
   buildLatinGridPuzzle,
   buildClockPuzzle,
   buildBalanceScalePuzzle,
-  buildJigsawPuzzle
+  buildJigsawPuzzle,
+  buildVisualPatternPuzzle,
+  buildCrossClueLockPuzzle,
+  pickDynamicPuzzle
 } from '../puzzles/generator.js';
 
-export function createSmugglerScenario(difficulty, seed) {
+export function createSmugglerScenario(difficulty, seed, _customFriends = null, recentHistory = null) {
   const rng = createRng(seed ^ 0x93f2a1);
+  const usedTrackers = { riddles: new Set(), words: new Set(), patterns: new Set() };
+
+  const p_master_seal = buildCrossClueLockPuzzle(rng, difficulty, {
+    title: "Smugglers' Three-Chamber Master Lock",
+    storyPrompt: 'Combine the 3 harbor codes gathered from Kirrin Courtyard (Room 1), Watchtower Study (Room 2), and Smugglers\' Tunnel (Room 3)!',
+    separator: '-',
+    parts: [
+      {
+        flag: 'smug_clue_courtyard',
+        roomName: 'Kirrin Courtyard',
+        label: 'Iron Map Coffer',
+        generate: (r) => ['COVE', 'TIDE', 'REEF', 'GALE'][Math.floor(r() * 4)]
+      },
+      {
+        flag: 'smug_clue_tower',
+        roomName: 'Watchtower Study',
+        label: 'Spyglass Harbor Log',
+        generate: (r) => Math.floor(r() * 8) + 2
+      },
+      {
+        flag: 'smug_clue_tunnel',
+        roomName: "Smugglers' Tunnel",
+        label: 'Tide-Carved Wall Code',
+        generate: (r) => ['N7', 'E4', 'S9', 'W3'][Math.floor(r() * 4)]
+      }
+    ]
+  });
 
   const puzzles = {
-    // Room 1: Kirrin Castle Courtyard (3 puzzles)
+    // Room 1: Kirrin Castle Courtyard (3 puzzles + backtracked Iron Map Coffer)
     p_deduction: buildDeductionLockPuzzle(rng, difficulty, {
       title: 'Watchtower Brass Padlock',
       storyPrompt: 'The Watchtower iron door has a 3-digit smuggler padlock. Use pure deduction on the scratched clues to find the exact code!'
     }),
     p_riddle_1: buildRiddlePuzzle(rng, difficulty, {
       title: "Anne's Coastal Notebook Riddle",
+      theme: 'smuggler',
+      recentRiddles: recentHistory?.riddles,
+      usedRiddles: usedTrackers.riddles,
       pools: {
         cozy: [
           {
@@ -70,41 +103,69 @@ export function createSmugglerScenario(difficulty, seed) {
         ]
       }
     }),
-    p_math_1: buildTargetMathPuzzle(rng, difficulty, {
-      title: 'Spyglass Crate Coin Trick',
-      storyPrompt: 'Balance the brass pirate tokens inside the spyglass crate to hit the exact weight!',
-      tokens: '🪙'
-    }),
+    p_math_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildTargetMathPuzzle(r, d, {
+        title: 'Spyglass Crate Coin Trick',
+        storyPrompt: 'Balance the brass pirate tokens inside the spyglass crate to hit the exact weight!',
+        tokens: '🪙'
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Harbor Signal Compass Pattern',
+        storyPrompt: 'George spotted a carved compass sequence on the stone crate! Pick the missing direction/symbol.',
+        icons: ['🧭', '⚓', '⛵', '🪙', '🐚'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 2: Watchtower Study (2 puzzles + Oak Barrels plate trick)
+    // Room 2: Watchtower Study (2 puzzles + Oak Barrels plate trick + Harbor Log)
     p_sequence: buildSequencePuzzle(rng, difficulty, {
       title: "Captain's Tide Log Chest",
       storyPrompt: 'Julian spotted a clever number trick carved onto the Captain\'s chest. Find the next number in the sequence!'
     }),
-    p_order_1: buildOrderLogicPuzzle(rng, difficulty, {
-      title: 'Nautical Signal Flags',
-      storyPrompt: 'Sort the four harbor signal items on Julian\'s chart desk left-to-right (Slots 1–4) using the captain\'s clues!',
-      items: [
-        { id: 's0', name: 'Red Pennant', icon: '🚩' },
-        { id: 's1', name: 'Spyglass', icon: '🔭' },
-        { id: 's2', name: 'Sea Anchor', icon: '⚓' },
-        { id: 's3', name: 'Ship Bell', icon: '🔔' }
-      ]
-    }),
+    p_order_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildOrderLogicPuzzle(r, d, {
+        title: 'Nautical Signal Flags',
+        storyPrompt: 'Sort the four harbor signal items on Julian\'s chart desk left-to-right (Slots 1–4) using the captain\'s clues!',
+        items: [
+          { id: 's0', name: 'Red Pennant', icon: '🚩' },
+          { id: 's1', name: 'Spyglass', icon: '🔭' },
+          { id: 's2', name: 'Sea Anchor', icon: '⚓' },
+          { id: 's3', name: 'Ship Bell', icon: '🔔' }
+        ]
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Signal Lantern Grid Pattern',
+        storyPrompt: 'Crack the harbor signal grid painted on Julian\'s table! Pick the missing tile.',
+        icons: ['🚩', '🔭', '⚓', '🔔', '🧭'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 3: Smugglers' Tunnel (2 puzzles + Timmy Biscuit Trade + Timed Tide Lever)
+    // Room 3: Smugglers' Tunnel (2 puzzles + Timmy Biscuit Trade + Driftwood Key + Timed Tide Lever)
     p_cipher: buildCipherPuzzle(rng, difficulty, {
       title: "Smuggler's Code Wheel",
       storyPrompt: 'A faded parchment in the tunnel hides the tide-gate password behind a secret letter shift!',
-      words: ['KIRRIN', 'ISLAND', 'HARBOR', 'ANCHOR', 'BEACON']
+      words: ['KIRRIN', 'ISLAND', 'HARBOR', 'ANCHOR', 'BEACON', 'COMPASS', 'TREASURE', 'SPYGLASS'],
+      recentWords: recentHistory?.words,
+      usedWords: usedTrackers.words
     }),
-    p_latin_1: buildLatinGridPuzzle(rng, difficulty, {
-      title: 'Tunnel Lantern Logic Rack',
-      storyPrompt: 'Arrange the smugglers\' tunnel gear so every row and column has each symbol once!',
-      symbols: ['🏮', '🧭', '🗝️', '⚓']
-    }),
+    p_latin_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildLatinGridPuzzle(r, d, {
+        title: 'Tunnel Lantern Logic Rack',
+        storyPrompt: 'Arrange the smugglers\' tunnel gear so every row and column has each symbol once!',
+        symbols: ['🏮', '🧭', '🗝️', '⚓']
+      }),
+      (r, d, rec, used) => buildRiddlePuzzle(r, d, {
+        title: 'Sea-Cave Echo Riddle',
+        theme: 'smuggler',
+        recentRiddles: rec?.riddles,
+        usedRiddles: used.riddles
+      })
+    ]),
 
-    // Room 4: Tide-Lock Treasure Vault (3 puzzles -> Harbor Exit)
+    // Room 4: Tide-Lock Treasure Vault (4 puzzles incl. Master Seal -> Harbor Exit)
     p_clock: buildClockPuzzle(rng, difficulty, {
       title: 'High-Tide Harbor Clock',
       storyPrefix: 'Match the harbor clock to the exact high-tide minute!'
@@ -118,8 +179,10 @@ export function createSmugglerScenario(difficulty, seed) {
       title: 'Torn Kirrin Treasure Map',
       artTitle: 'Kirrin Island Treasure Map',
       artTheme: 'smuggler',
+      recentJigsaws: recentHistory?.jigsaws,
       storyPrompt: 'Swap the torn map squares until the entire Kirrin Island treasure map is restored!'
-    })
+    }),
+    p_master_seal
   };
 
   const rooms = [
@@ -204,6 +267,28 @@ export function createSmugglerScenario(difficulty, seed) {
           puzzleId: 'p_deduction',
           alwaysLabel: true,
           rewardToast: 'Click! The 3-digit brass padlock springs open!'
+        },
+        {
+          id: 'obj_courtyard_coffer',
+          col: 11,
+          row: 6,
+          fp: { x: 69, y: 74 },
+          name: 'Iron Map Coffer',
+          icon: '🧰',
+          requiresItem: 'coffer_key',
+          missingItemMessage: 'Padlocked with sea brass! Explore further into Smugglers\' Tunnel to find the Rusted Coffer Key, then travel back here.',
+          unlockMessage: 'CRACK! The Rusted Coffer Key unlocks the Iron Map Coffer!',
+          rewardItem: {
+            id: 'kirrin_sigil',
+            name: 'Golden Kirrin Medallion',
+            icon: '🪙',
+            desc: 'Needed for the Master Harbor Seal in Room 4!'
+          },
+          clue: {
+            flag: 'smug_clue_courtyard',
+            title: 'Iron Map Coffer Code (Clue 1)',
+            text: `Inside sits the 🪙 Golden Kirrin Medallion! Stamped inside the lid is Courtyard Clue 1: "${p_master_seal.parts[0].value}".`
+          }
         }
       ],
       npcs: [
@@ -344,6 +429,19 @@ export function createSmugglerScenario(difficulty, seed) {
           puzzleId: 'p_sequence',
           alwaysLabel: true,
           rewardToast: 'The tide chest pops open!'
+        },
+        {
+          id: 'obj_tower_log',
+          col: 11,
+          row: 2,
+          fp: { x: 84, y: 38 },
+          name: 'Harbor Spyglass Logbook',
+          icon: '📒',
+          clue: {
+            flag: 'smug_clue_tower',
+            title: 'Watchtower Logbook (Clue 2)',
+            text: `Julian underlined Harbor Log Clue 2 for the Master Sea Lock: "${p_master_seal.parts[1].value}".`
+          }
         }
       ],
       npcs: [
@@ -399,6 +497,27 @@ export function createSmugglerScenario(difficulty, seed) {
           name: 'Timed Tide Lever',
           timed: true,
           message: 'Splash! The iron Tide-Lock grate lifts — enter the Vault arch before it drops!'
+        }
+      ],
+      liftables: [
+        {
+          id: 'tunnel_driftwood',
+          col: 11,
+          row: 6,
+          fp: { x: 88, y: 74 },
+          name: 'Loose Tunnel Driftwood',
+          icon: '🪵',
+          hiddenItem: {
+            id: 'coffer_key',
+            name: 'Rusted Coffer Key',
+            icon: '🗝️',
+            desc: 'Travel BACK to Kirrin Courtyard to unlock the Iron Map Coffer!'
+          },
+          clue: {
+            flag: 'smug_clue_tunnel',
+            title: 'Tunnel Wall Carving (Clue 3)',
+            text: `Behind the driftwood lies the 🗝️ Rusted Coffer Key (for the Courtyard Coffer back in Room 1) plus Tunnel Clue 3: "${p_master_seal.parts[2].value}".`
+          }
         }
       ],
       doors: [
@@ -537,7 +656,7 @@ export function createSmugglerScenario(difficulty, seed) {
           isExit: true,
           lock: {
             allPuzzles: Object.keys(puzzles),
-            hintText: 'The Harbor Sea-Gate opens once all 10 Kirrin Island mysteries are solved!'
+            hintText: `The Harbor Sea-Gate opens once all ${Object.keys(puzzles).length} Kirrin Island mysteries (including the Master Sea Lock) are solved!`
           }
         }
       ],
@@ -577,6 +696,20 @@ export function createSmugglerScenario(difficulty, seed) {
           puzzleId: 'p_jigsaw',
           alwaysLabel: true,
           rewardToast: 'Kirrin Island Treasure Map restored!'
+        },
+        {
+          id: 'obj_vault_master_seal',
+          col: 10,
+          row: 2,
+          fp: { x: 70, y: 36 },
+          name: 'Three-Chamber Sea Lock',
+          icon: '🔐',
+          requiresItem: 'kirrin_sigil',
+          missingItemMessage: 'Needs the 🪙 Golden Kirrin Medallion! Grab the Rusted Key behind Tunnel driftwood, travel back to Courtyard to open the Iron Coffer, then return here!',
+          unlockMessage: 'The Golden Kirrin Medallion fits! Combine the 3 codes from Courtyard, Watchtower & Tunnel.',
+          puzzleId: 'p_master_seal',
+          alwaysLabel: true,
+          rewardToast: 'CLANG! All three island locks drop away!'
         }
       ],
       npcs: []
@@ -586,30 +719,30 @@ export function createSmugglerScenario(difficulty, seed) {
   return {
     id: 'smuggler',
     title: "Smuggler's Island Castle",
-    subtitle: 'Famous Five Characters · 4 Rooms · 10 Puzzles',
+    subtitle: 'Famous Five Characters · 4 Rooms · 11 Puzzles',
     theme: 'smuggler',
     seed,
     startRoomId: 'courtyard',
     castNames: ['George', 'Julian', 'Anne', 'Dick', 'Timmy'],
-    description: 'Join George, Julian, Anne, Dick & Timmy on Kirrin Island! Crack logic padlocks, solve coastal riddles, decode ciphers, weigh treasure, and restore the map.',
-    introJournal: 'The old tide-lock gate on Kirrin Island jammed shut! Solve all 10 island mysteries across the Courtyard, Watchtower, Smugglers\' Tunnel, and Vault.',
+    description: 'Join George, Julian, Anne, Dick & Timmy on Kirrin Island! Crack logic padlocks, solve coastal riddles, decode ciphers, weigh treasure, and combine cross-chamber clues.',
+    introJournal: 'The old tide-lock gate on Kirrin Island jammed shut! Travel to & fro across the Courtyard, Watchtower, Tunnel, and Vault to solve all 11 mysteries.',
     endingStory: 'The heavy harbor gate creaks wide to sparkling blue waves! George, Julian, Anne, Dick, and a wildly barking Timmy hoist the Kirrin Tide Compass and cheer!',
     puzzles,
     rooms,
     getObjective: (s) => {
       if (!['p_deduction', 'p_riddle_1', 'p_math_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Solve Anne\'s Riddle, the Spyglass Coin Trick & the Watchtower Padlock in the Courtyard!';
+        return 'Solve Anne\'s Riddle, the Spyglass Trick & the Watchtower Padlock in the Courtyard!';
       }
       if (!s.flags.has('smuggler_barrels_set') || !['p_sequence', 'p_order_1'].every((id) => s.solvedPuzzles.has(id))) {
         return 'Align both Oak Barrels & solve the Nautical Flags and Tide Chest in the Watchtower!';
       }
       if (!s.flags.has('traded_timmy') || !['p_cipher', 'p_latin_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Give Timmy the Ginger Biscuit & solve the Code Wheel and Lantern Rack in the Tunnel!';
+        return 'Give Timmy the Ginger Biscuit, grab the Driftwood Key & solve both Tunnel locks!';
       }
       if (s.solvedPuzzles.size < Object.keys(puzzles).length) {
-        return 'Wind the High-Tide Clock, weigh the Treasure Scale & restore the Kirrin Map in the Vault!';
+        return 'Solve the Vault puzzles and travel between Courtyard, Watchtower & Tunnel to crack the Sea Lock!';
       }
-      return 'All 10 island mysteries solved! Escape through the shining Harbor Exit!';
+      return 'All 11 island mysteries solved! Escape through the shining Harbor Exit!';
     }
   };
 }

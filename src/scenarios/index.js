@@ -40,8 +40,8 @@ export const SCENARIO_META = [
   }
 ];
 
-export function buildScenario(scenarioId, difficultyId, seed, customFriends) {
+export function buildScenario(scenarioId, difficultyId, seed, customFriends, recentHistory = null) {
   const entry = SCENARIO_META.find((m) => m.id === scenarioId) || SCENARIO_META[0];
   const actualSeed = seed ?? Math.floor(Math.random() * 900000) + 100000;
-  return entry.builder(difficultyId, actualSeed, customFriends);
+  return entry.builder(difficultyId, actualSeed, customFriends, recentHistory);
 }

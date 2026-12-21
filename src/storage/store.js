@@ -21,6 +21,7 @@ function createProfile(id, name, isDefault = false) {
     bestTimes: {}, // key: `${scenarioId}:${difficultyId}` -> seconds
     completedScenarios: [], // scenarioIds
     trophies: [], // trophy ids
+    recentHistory: { riddles: [], words: [], jigsaws: [], patterns: [] },
     activeSave: null
   };
 }
@@ -59,6 +60,13 @@ class ProfileStore {
         ...createProfile(p.id, p.name, p.isDefault),
         ...p,
         avatar: { ...DEFAULT_AVATAR, ...(p.avatar || {}) },
+        recentHistory: {
+          riddles: [],
+          words: [],
+          jigsaws: [],
+          patterns: [],
+          ...(p.recentHistory || {})
+        },
         schoolFriends: Array.isArray(p.schoolFriends) && p.schoolFriends.length >= 3
           ? p.schoolFriends
           : DEFAULT_SCHOOL_FRIENDS.map((f) => ({ ...f }))
@@ -222,6 +230,32 @@ class ProfileStore {
     p.activeSave = null;
     this.persist();
     return newlyUnlocked;
+  }
+
+  getRecentHistory() {
+    const p = this.getActiveProfile();
+    return p.recentHistory || { riddles: [], words: [], jigsaws: [], patterns: [] };
+  }
+
+  recordScenarioHistory(scenario) {
+    if (!scenario || !scenario.puzzles) return;
+    const p = this.getActiveProfile();
+    const h = p.recentHistory || { riddles: [], words: [], jigsaws: [], patterns: [] };
+    const pushUniqueCap = (arr, val, cap = 16) => {
+      if (!val) return arr;
+      const next = arr.filter((x) => x !== val);
+      next.push(val);
+      return next.slice(-cap);
+    };
+
+    for (const puz of Object.values(scenario.puzzles)) {
+      if (puz.type === 'riddle' && puz.riddleId) h.riddles = pushUniqueCap(h.riddles, puz.riddleId, 18);
+      if (puz.type === 'cipher' && puz.answer) h.words = pushUniqueCap(h.words, puz.answer, 14);
+      if (puz.type === 'jigsaw') h.jigsaws = pushUniqueCap(h.jigsaws, `${puz.artTheme}:${puz.artVariant}`, 8);
+      if (puz.type === 'visualPattern' && puz.patternId) h.patterns = pushUniqueCap(h.patterns, puz.patternId, 12);
+    }
+    p.recentHistory = h;
+    this.persist();
   }
 }
 

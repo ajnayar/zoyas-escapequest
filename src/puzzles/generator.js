@@ -5,6 +5,8 @@
  * scaling cleanly across Cozy Explorer (7-10), Clever Detective (11-15), and Sherlock Holmes (15+).
  */
 
+import { RIDDLE_VAULT } from './riddles.js';
+
 export function createRng(seed) {
   let s = (seed >>> 0) || 1337;
   return () => {
@@ -21,6 +23,21 @@ function randInt(rng, min, max) {
 
 function pick(rng, arr) {
   return arr[Math.floor(rng() * arr.length)];
+}
+
+export function pickFresh(rng, arr, getKey, recentList = [], usedSet = null) {
+  const recentSet = new Set(recentList || []);
+  let pool = arr.filter((item) => {
+    const k = getKey(item);
+    return (!usedSet || !usedSet.has(k)) && !recentSet.has(k);
+  });
+  if (pool.length === 0 && usedSet) {
+    pool = arr.filter((item) => !usedSet.has(getKey(item)));
+  }
+  if (pool.length === 0) pool = arr;
+  const chosen = pick(rng, pool);
+  if (usedSet) usedSet.add(getKey(chosen));
+  return chosen;
 }
 
 function shuffle(rng, arr) {
@@ -117,7 +134,13 @@ function caesarEncode(word, shift) {
 
 export function buildCipherPuzzle(rng, difficulty, config) {
   const words = config.words || ['MAGIC', 'OWL', 'CASTLE', 'KEY'];
-  const secret = pick(rng, words).toUpperCase();
+  const secret = pickFresh(
+    rng,
+    words.map((w) => w.toUpperCase()),
+    (w) => w,
+    config.recentWords,
+    config.usedWords
+  );
 
   if (difficulty === 'cozy') {
     // Simple +1 shift with clear mini-key showing the exact letters used + distractors
@@ -554,14 +577,27 @@ export function buildClockPuzzle(rng, difficulty, config) {
 
 /* ==================== 8. STORY RIDDLE ==================== */
 export function buildRiddlePuzzle(rng, difficulty, config) {
-  const pool = config.pools[difficulty] || config.pools.cozy;
-  const item = pick(rng, pool);
+  const vaultPool = config.theme && RIDDLE_VAULT[config.theme]
+    ? (RIDDLE_VAULT[config.theme][difficulty] || RIDDLE_VAULT[config.theme].cozy)
+    : [];
+  const customPool = config.pools ? (config.pools[difficulty] || config.pools.cozy || []) : [];
+  const pool = [...vaultPool, ...customPool];
+
+  const item = pickFresh(
+    rng,
+    pool,
+    (it) => it.id || it.q.slice(0, 32),
+    config.recentRiddles,
+    config.usedRiddles
+  );
+
   return {
     type: 'riddle',
+    riddleId: item.id || item.q.slice(0, 32),
     badge: 'Story Riddle',
     title: config.title,
     prompt: item.q,
-    choices: difficulty === 'cozy' ? shuffle(rng, item.choices) : null,
+    choices: difficulty === 'cozy' && item.choices ? shuffle(rng, item.choices) : null,
     answers: item.answers.map((a) => a.toLowerCase()),
     hints: [
       item.hint1,
@@ -571,22 +607,38 @@ export function buildRiddlePuzzle(rng, difficulty, config) {
 }
 
 /* ==================== 9. ILLUSTRATED PICTURE JIGSAW REORDERING ==================== */
+const JIGSAW_SUBTITLES = {
+  wizard: ['Wizard Castle Crest', 'Potions & Cauldron Shelf', 'Starlit Broomstick Flight'],
+  smuggler: ['Kirrin Treasure Map', 'Lighthouse & Sailboat Cove', 'Smuggler\'s Lantern Chest'],
+  school: ['Sunny Campus Mural', 'Solar System Poster', 'Mystery Club Banner'],
+  pets: ['Poppy & Miles Portrait', 'Puppy Park Picnic', 'Cozy Garden Doghouse']
+};
+
 export function buildJigsawPuzzle(rng, difficulty, config) {
   const gridSize = difficulty === 'cozy' ? 3 : 4;
   const total = gridSize * gridSize;
   const order = shuffle(rng, Array.from({ length: total }, (_, i) => i));
-  // Ensure it is not already solved
   if (order.every((v, idx) => v === idx)) {
     [order[0], order[1]] = [order[1], order[0]];
   }
+
+  const theme = config.artTheme || 'wizard';
+  const variant = pickFresh(
+    rng,
+    [0, 1, 2],
+    (v) => `${theme}:${v}`,
+    config.recentJigsaws
+  );
+  const artTitle = (JIGSAW_SUBTITLES[theme] && JIGSAW_SUBTITLES[theme][variant]) || config.artTitle || 'Picture';
 
   return {
     type: 'jigsaw',
     badge: `${gridSize}×${gridSize} Picture Jigsaw`,
     title: config.title,
-    prompt: config.storyPrompt || `Tap any two scrambled pieces to swap them until the illustrated ${config.artTitle} is restored!`,
+    prompt: `Swap any two scrambled pieces until the illustrated "${artTitle}" is completely restored!`,
     gridSize,
-    artTheme: config.artTheme,
+    artTheme: theme,
+    artVariant: variant,
     initialOrder: order,
     hints: [
       `Start by placing the four corner pieces first — look for the decorative border edges!`,
@@ -805,4 +857,154 @@ export function buildLatinGridPuzzle(rng, difficulty, config) {
     ]
   };
 }
+
+/* ==================== 13. VISUAL SHAPE & SYMBOL PATTERN ==================== */
+export function buildVisualPatternPuzzle(rng, difficulty, config) {
+  const themeIcons = config.icons || ['🌟', '🌙', '🔮', '🦉', '🧪'];
+  const family = pickFresh(
+    rng,
+    ['rotation', 'countCycle', 'matrix3x3', 'alternatingPair'],
+    (f) => f,
+    config.recentPatterns,
+    config.usedPatterns
+  );
+
+  if (family === 'rotation') {
+    const cw = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'];
+    const step = difficulty === 'cozy' ? 2 : (difficulty === 'detective' ? 1 : 3);
+    const start = randInt(rng, 0, 7);
+    const seq = [0, 1, 2, 3, 4].map((i) => cw[(start + i * step) % 8]);
+    const ans = cw[(start + 5 * step) % 8];
+    const distractors = shuffle(rng, cw.filter((x) => x !== ans)).slice(0, 3);
+    return {
+      type: 'visualPattern',
+      patternId: `rot_${step}`,
+      badge: 'Visual Compass Pattern',
+      title: config.title,
+      prompt: config.storyPrompt || 'Watch how the compass arrow turns each step! Which arrow belongs in the "?" box?',
+      layout: 'row',
+      sequence: seq,
+      choices: shuffle(rng, [ans, ...distractors]),
+      answer: ans,
+      hints: [
+        `Trace the direction clockwise around a compass rose (⬆️ ➡️ ⬇️ ⬅️)!`,
+        `Each tile turns ${step * 45}° clockwise from the tile right before it.`
+      ]
+    };
+  }
+
+  if (family === 'countCycle') {
+    const [a, b, c] = shuffle(rng, themeIcons).slice(0, 3);
+    const seq = [a, b + b, c + c + c, a, b + b];
+    const ans = c + c + c;
+    const choices = shuffle(rng, [ans, c + c, a + a + a, b + b + b]);
+    return {
+      type: 'visualPattern',
+      patternId: 'count_cycle',
+      badge: 'Symbol Growth Pattern',
+      title: config.title,
+      prompt: config.storyPrompt || 'Study both the symbol AND how many appear in each tile! What comes next?',
+      layout: 'row',
+      sequence: seq,
+      choices,
+      answer: ans,
+      hints: [
+        `The icon cycles (${a} → ${b} → ${c}) AND the count resets (1 → 2 → 3)!`,
+        `Tile 5 has two ${b}s, so Tile 6 must have three of the next icon!`
+      ]
+    };
+  }
+
+  if (family === 'matrix3x3') {
+    const [s0, s1, s2] = shuffle(rng, themeIcons).slice(0, 3);
+    const matrix = [
+      [s0, s1, s2],
+      [s1, s2, s0],
+      [s2, s0, '?']
+    ];
+    const ans = s1;
+    const extra = themeIcons.find((x) => x !== s0 && x !== s1 && x !== s2) || '✨';
+    const choices = shuffle(rng, [s1, s0, s2, extra]);
+    return {
+      type: 'visualPattern',
+      patternId: 'matrix_3x3',
+      badge: '3×3 Pattern Matrix',
+      title: config.title,
+      prompt: config.storyPrompt || 'Every row and column in this magic 3×3 matrix follows a strict symbol rule. Which symbol replaces "?"?',
+      layout: 'matrix',
+      matrix,
+      choices,
+      answer: ans,
+      hints: [
+        `Check the bottom row (${s2}, ${s0}, ?) and the right column (${s2}, ${s0}, ?)!`,
+        `Each row and column contains ${s0}, ${s1}, and ${s2} once.`
+      ]
+    };
+  }
+
+  // alternatingPair
+  const [pA, pB, pC, pD] = shuffle(rng, themeIcons).slice(0, 4);
+  const startN = randInt(rng, 2, 5);
+  const stepN = difficulty === 'cozy' ? 2 : 3;
+  const seq = [
+    `${pA}${startN}`,
+    `${pB}${startN + 1}`,
+    `${pA}${startN + stepN}`,
+    `${pB}${startN + 2}`,
+    `${pA}${startN + 2 * stepN}`
+  ];
+  const ans = `${pB}${startN + 3}`;
+  const choices = shuffle(rng, [
+    ans,
+    `${pA}${startN + 3}`,
+    `${pB}${startN + 3 * stepN}`,
+    `${pC}${startN + 3}`
+  ]);
+  return {
+    type: 'visualPattern',
+    patternId: 'alt_pair',
+    badge: 'Double-Track Pattern',
+    title: config.title,
+    prompt: config.storyPrompt || 'Two secret tracks weave back and forth (Tile 1, 3, 5... and Tile 2, 4, ?). Pick the missing tile!',
+    layout: 'row',
+    sequence: seq,
+    choices,
+    answer: ans,
+    hints: [
+      `Skip every other tile: look only at Tile 2 (${seq[1]}) and Tile 4 (${seq[3]})!`,
+      `The symbol alternates ${pA} / ${pB}, and the ${pB} track increases by +1!`
+    ]
+  };
+}
+
+/* ==================== 14. CROSS-ROOM CLUE COMBINATION LOCK ==================== */
+export function buildCrossClueLockPuzzle(rng, _difficulty, config) {
+  const parts = config.parts.map((part) => ({
+    ...part,
+    value: String(part.generate(rng)).toUpperCase()
+  }));
+
+  const answer = parts.map((p) => p.value).join(config.separator || '');
+
+  return {
+    type: 'crossClueLock',
+    badge: 'Cross-Room Master Lock',
+    title: config.title,
+    prompt: config.storyPrompt,
+    parts,
+    separator: config.separator || '',
+    answer,
+    hints: [
+      `Travel back & forth between rooms to inspect clue plaques — every found clue is saved automatically in your 📓 Clues Journal!`,
+      `Combine the ${parts.length} room clues in order: ${parts.map((p) => p.roomName).join(' → ')}.`
+    ]
+  };
+}
+
+/* ==================== 15. DYNAMIC STATION VARIETY PICKER ==================== */
+export function pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, builders) {
+  const idx = randInt(rng, 0, builders.length - 1);
+  return builders[idx](rng, difficulty, recentHistory, usedTrackers);
+}
+
 

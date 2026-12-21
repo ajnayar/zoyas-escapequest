@@ -15,21 +15,56 @@ import {
   buildTargetMathPuzzle,
   buildSwitchboardPuzzle,
   buildMagicSquarePuzzle,
-  buildJigsawPuzzle
+  buildJigsawPuzzle,
+  buildVisualPatternPuzzle,
+  buildCrossClueLockPuzzle,
+  pickDynamicPuzzle
 } from '../puzzles/generator.js';
 
-export function createWizardScenario(difficulty, seed) {
+export function createWizardScenario(difficulty, seed, _customFriends = null, recentHistory = null) {
   const rng = createRng(seed ^ 0x51a7d1);
+  const usedTrackers = { riddles: new Set(), words: new Set(), patterns: new Set() };
+
+  const p_master_seal = buildCrossClueLockPuzzle(rng, difficulty, {
+    title: 'Headmaster\'s Cross-Room Vault Seal',
+    storyPrompt: 'Combine the 3 enchanted codes found across the Study Chest (Room 1), Dungeon Plaque (Room 2), and Astronomy Lens (Room 3)!',
+    separator: '-',
+    parts: [
+      {
+        flag: 'wiz_clue_study',
+        roomName: 'Gryffindor Study',
+        label: "Founders' Owl Chest",
+        generate: (r) => ['OWL', 'STAR', 'RUBY', 'LION'][Math.floor(r() * 4)]
+      },
+      {
+        flag: 'wiz_clue_dungeon',
+        roomName: 'Potions Dungeon',
+        label: 'Cauldron Brass Plaque',
+        generate: (r) => Math.floor(r() * 8) + 2
+      },
+      {
+        flag: 'wiz_clue_astro',
+        roomName: 'Astronomy Room',
+        label: 'Telescope Brass Lens',
+        generate: (r) => ['MOON', 'SOL', 'DAWN', 'DUSK'][Math.floor(r() * 4)]
+      }
+    ]
+  });
 
   const puzzles = {
-    // Room 1: Gryffindor Study (3 puzzles)
+    // Room 1: Gryffindor Study (3 puzzles + backtracked Owl Chest)
     p_cipher: buildCipherPuzzle(rng, difficulty, {
       title: "Hermione's Rune Bookshelf",
       storyPrompt: 'Hermione found an enchanted rune seal locking the staircase to the Potions Dungeon. Decode the magical password!',
-      words: ['LUMOS', 'ALOHOMORA', 'PHOENIX', 'NIMBUS', 'HOGWARTS']
+      words: ['LUMOS', 'ALOHOMORA', 'PHOENIX', 'NIMBUS', 'HOGWARTS', 'PATRONUS', 'CAULDRON', 'SPELLBOOK'],
+      recentWords: recentHistory?.words,
+      usedWords: usedTrackers.words
     }),
     p_riddle_1: buildRiddlePuzzle(rng, difficulty, {
       title: "Floating Quill's Parchment Riddle",
+      theme: 'wizard',
+      recentRiddles: recentHistory?.riddles,
+      usedRiddles: usedTrackers.riddles,
       pools: {
         cozy: [
           {
@@ -48,7 +83,7 @@ export function createWizardScenario(difficulty, seed) {
         ],
         detective: [
           {
-            q: 'The more you take away from a magic candle\'s wick, the taller and brighter my shadow grows—wait: I eat wax to stay alive and die when the wind blows hard. What am I?',
+            q: 'I eat wax to stay alive and flicker brightly atop study desks, yet vanish in one strong gust of wind. What am I?',
             answers: ['flame', 'candle', 'fire'],
             hint1: 'Look at the flickering light atop the candlesticks on the desk!'
           },
@@ -66,52 +101,78 @@ export function createWizardScenario(difficulty, seed) {
             hint2: 'Half of a half is one-quarter — step back 2 minutes from 12:00!'
           },
           {
-            q: 'Pronounced as one letter, written with three; two letters there are, and two only in me. I am double, I am single, I am black, blue, and gray; I am read from both ends, and the same either way. What am I?',
+            q: 'Pronounced as one letter, written with three; two letters there are, and two only in me. What am I?',
             answers: ['eye'],
             hint1: 'Look in a mirror — it is part of your face and sounds like the letter "I"!'
           }
         ]
       }
     }),
-    p_order_1: buildOrderLogicPuzzle(rng, difficulty, {
-      title: 'Enchanted Spellbook Shelf',
-      storyPrompt: 'Four ancient spellbooks were knocked out of order! Arrange them left-to-right (Slots 1–4) using Hermione\'s logic notes.',
-      items: [
-        { id: 'w0', name: 'Charms Tome', icon: '📘' },
-        { id: 'w1', name: 'Potions Guide', icon: '📗' },
-        { id: 'w2', name: 'Star Atlas', icon: '📙' },
-        { id: 'w3', name: 'Dark Defense', icon: '📕' }
-      ]
-    }),
+    p_order_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildOrderLogicPuzzle(r, d, {
+        title: 'Enchanted Spellbook Shelf',
+        storyPrompt: 'Four ancient spellbooks were knocked out of order! Arrange them left-to-right (Slots 1–4) using Hermione\'s logic notes.',
+        items: [
+          { id: 'w0', name: 'Charms Tome', icon: '📘' },
+          { id: 'w1', name: 'Potions Guide', icon: '📗' },
+          { id: 'w2', name: 'Star Atlas', icon: '📙' },
+          { id: 'w3', name: 'Dark Defense', icon: '📕' }
+        ]
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Enchanted Rune Spine Pattern',
+        storyPrompt: 'Hermione spotted an alternating magic sequence stamped on the Spellbook Shelf! Pick the missing rune tile.',
+        icons: ['🪄', '🦉', '🔮', '⚡', '📘'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 2: Potions Dungeon (2 puzzles + Stone Knights plate trick + Ron's Sherbet trade)
+    // Room 2: Potions Dungeon (2 puzzles + Stone Knights plate trick + Ron's Sherbet trade + Dungeon Plaque)
     p_scale: buildBalanceScalePuzzle(rng, difficulty, {
       title: 'Potions Master Balance Scale',
       symbols: ['🧪', '🪶', '💎'],
       names: ['Elixir Vial', 'Phoenix Feather', 'Dragon Gem']
     }),
-    p_latin_1: buildLatinGridPuzzle(rng, difficulty, {
-      title: 'Apothecary Potion Rack',
-      storyPrompt: 'Sort the magical potion ingredients so every row and column has each symbol once!',
-      symbols: ['🧪', '🪶', '🍄', '💎']
-    }),
+    p_latin_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildLatinGridPuzzle(r, d, {
+        title: 'Apothecary Potion Rack',
+        storyPrompt: 'Sort the magical potion ingredients so every row and column has each symbol once!',
+        symbols: ['🧪', '🪶', '🍄', '💎']
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Alchemy Vial Matrix Trick',
+        storyPrompt: 'Study the alchemist pattern grid along the potion shelf and pick the missing vial symbol!',
+        icons: ['🧪', '🪶', '🍄', '💎', '🔥'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 3: Clockwork Astronomy Room (3 puzzles + Timed Vault Lever)
+    // Room 3: Clockwork Astronomy Room (3 puzzles + Timed Vault Lever + Silver Owl Key & Clue 2)
     p_clock: buildClockPuzzle(rng, difficulty, {
       title: 'Grandfather Astronomy Clock',
       storyPrefix: 'The brass gear snaps into place!'
     }),
-    p_seq_1: buildSequencePuzzle(rng, difficulty, {
-      title: 'Star Chart Sequence Lock',
-      storyPrompt: 'Trace the shimmering constellation numbers on the telescope table to unlock the missing star value!'
-    }),
+    p_seq_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildSequencePuzzle(r, d, {
+        title: 'Star Chart Sequence Lock',
+        storyPrompt: 'Trace the shimmering constellation numbers on the telescope table to unlock the missing star value!'
+      }),
+      (r, d, rec, used) => buildRiddlePuzzle(r, d, {
+        title: 'Moonlit Telescope Riddle',
+        theme: 'wizard',
+        recentRiddles: rec?.riddles,
+        usedRiddles: used.riddles
+      })
+    ]),
     p_math_1: buildTargetMathPuzzle(rng, difficulty, {
       title: 'Astrolabe Gear Trick',
       storyPrompt: 'Combine the brass gear numbers to hit the exact celestial balance!',
       tokens: '⚙️'
     }),
 
-    // Room 4: Vault of the Golden Key (3 puzzles -> Grand Exit!)
+    // Room 4: Vault of the Golden Key (4 puzzles incl. Cross-Room Master Seal -> Grand Exit!)
     p_switch: buildSwitchboardPuzzle(rng, difficulty, {
       title: 'Enchanted Torch Switchboard',
       storyPrompt: 'Flip the iron rune levers until EVERY golden torch-lamp in the Vault blazes at once!',
@@ -125,8 +186,10 @@ export function createWizardScenario(difficulty, seed) {
       title: 'Torn Castle Crest Frame',
       artTitle: 'Wizard Castle Crest',
       artTheme: 'wizard',
+      recentJigsaws: recentHistory?.jigsaws,
       storyPrompt: 'Swap the enchanted tiles back into order to restore the Golden Owl Crest!'
-    })
+    }),
+    p_master_seal
   };
 
   const rooms = [
@@ -215,6 +278,28 @@ export function createWizardScenario(difficulty, seed) {
           puzzleId: 'p_cipher',
           alwaysLabel: true,
           rewardToast: 'The rune cipher shimmers away!'
+        },
+        {
+          id: 'obj_study_chest',
+          col: 11,
+          row: 5,
+          fp: { x: 75, y: 66 },
+          name: "Founders' Owl Chest",
+          icon: '🧰',
+          requiresItem: 'owl_silver_key',
+          missingItemMessage: 'Sealed with a Silver Owl crest! Search further forward in the Astronomy Room for the Silver Owl Key, then travel back here.',
+          unlockMessage: 'Click! The Silver Owl Key opens the Founders\' Owl Chest!',
+          rewardItem: {
+            id: 'ember_medallion',
+            name: 'Ember Phoenix Seal',
+            icon: '🔥',
+            desc: 'Needed for the Cross-Room Master Seal in the Golden Vault!'
+          },
+          clue: {
+            flag: 'wiz_clue_study',
+            title: "Founders' Owl Chest Code",
+            text: `Inside the chest rests the 🔥 Ember Phoenix Seal! Engraved on its lid is Study Clue 1: "${p_master_seal.parts[0].value}".`
+          }
         }
       ],
       npcs: [
@@ -341,6 +426,19 @@ export function createWizardScenario(difficulty, seed) {
           puzzleId: 'p_latin_1',
           alwaysLabel: true,
           rewardToast: 'Potion vials arranged with zero repeats!'
+        },
+        {
+          id: 'obj_dungeon_plaque',
+          col: 11,
+          row: 4,
+          fp: { x: 88, y: 36 },
+          name: 'Cauldron Brass Plaque',
+          icon: '🪧',
+          clue: {
+            flag: 'wiz_clue_dungeon',
+            title: 'Dungeon Brass Plaque (Clue 2)',
+            text: `Scratched behind the boiling cauldron is Dungeon Clue 2 for the Vault Master Seal: "${p_master_seal.parts[1].value}".`
+          }
         }
       ],
       npcs: [
@@ -414,6 +512,27 @@ export function createWizardScenario(difficulty, seed) {
           name: 'Timed Vault Lever',
           timed: true,
           message: 'The Golden Vault arch opens! Enter through the right doorway before the timer runs out!'
+        }
+      ],
+      liftables: [
+        {
+          id: 'astro_brass_cover',
+          col: 11,
+          row: 6,
+          fp: { x: 82, y: 74 },
+          name: 'Telescope Lens Cloth',
+          icon: '🔭',
+          hiddenItem: {
+            id: 'owl_silver_key',
+            name: 'Silver Owl Key',
+            icon: '🗝️',
+            desc: 'Travel BACK to Gryffindor Study to unlock the Founders\' Owl Chest!'
+          },
+          clue: {
+            flag: 'wiz_clue_astro',
+            title: 'Astronomy Lens Inscription (Clue 3)',
+            text: `Under the Telescope Lens Cloth you found the 🗝️ Silver Owl Key (for the Study chest back in Room 1) and Astronomy Clue 3: "${p_master_seal.parts[2].value}".`
+          }
         }
       ],
       doors: [
@@ -560,7 +679,7 @@ export function createWizardScenario(difficulty, seed) {
           isExit: true,
           lock: {
             allPuzzles: Object.keys(puzzles),
-            hintText: 'The Grand Exit opens once all 11 castle puzzles are complete!'
+            hintText: `The Grand Exit opens once all ${Object.keys(puzzles).length} castle puzzles (including the Cross-Room Vault Seal) are complete!`
           }
         }
       ],
@@ -597,6 +716,20 @@ export function createWizardScenario(difficulty, seed) {
           puzzleId: 'p_jigsaw',
           alwaysLabel: true,
           rewardToast: 'The Golden Owl Crest snaps together!'
+        },
+        {
+          id: 'obj_vault_master_seal',
+          col: 9,
+          row: 2,
+          fp: { x: 84, y: 42 },
+          name: 'Cross-Room Vault Seal',
+          icon: '🔐',
+          requiresItem: 'ember_medallion',
+          missingItemMessage: 'Needs the 🔥 Ember Phoenix Seal! Lift the Telescope Cloth in the Astronomy Room for the Silver Owl Key, travel back to Gryffindor Study to open the Owl Chest, then return here!',
+          unlockMessage: 'The Ember Phoenix Seal locks in! Now enter the combined codes from Study, Dungeon & Astronomy.',
+          puzzleId: 'p_master_seal',
+          alwaysLabel: true,
+          rewardToast: 'BOOM! All three cross-room seals click open at once!'
         }
       ],
       npcs: [
@@ -634,30 +767,30 @@ export function createWizardScenario(difficulty, seed) {
   return {
     id: 'wizard',
     title: 'Wizard Castle & Dungeon',
-    subtitle: 'Harry Potter Characters · 4 Rooms · 11 Puzzles',
+    subtitle: 'Harry Potter Characters · 4 Rooms · 12 Puzzles',
     theme: 'wizard',
     seed,
     startRoomId: 'study',
     castNames: ['Hermione', 'Ron', 'Dobby', 'Hagrid'],
-    description: 'Explore vivid castle chambers with Hermione, Ron, Dobby & Hagrid! Solve riddles, spellbook logic, rune ciphers, alchemy grids, clocks, and treats across 4 rooms.',
-    introJournal: 'A mischievous poltergeist sealed the castle wing! Solve the puzzles, tricks, and treat trades in every room to advance and unlock the Grand Vault Exit.',
+    description: 'Explore vivid castle chambers with Hermione, Ron, Dobby & Hagrid! Solve riddles, spellbook logic, rune ciphers, alchemy grids, clocks, and cross-room vault seals.',
+    introJournal: 'A mischievous poltergeist sealed the castle wing! Solve the puzzles, travel back & forth to gather hidden keys and plaques, and unlock the Grand Vault Exit.',
     endingStory: 'With a shower of golden sparks, the Grand Vault doors swing open! Hermione, Ron, Dobby, and Hagrid cheer as you step out under the starlit sky with the Golden Owl Key!',
     puzzles,
     rooms,
     getObjective: (s) => {
       if (!['p_cipher', 'p_riddle_1', 'p_order_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Solve the Quill Riddle, Spellbook Order & Rune Bookshelf in the Study!';
+        return 'Solve the Quill Riddle, Spellbook Shelf & Rune Bookshelf in the Study!';
       }
       if (!s.flags.has('wizard_statues_aligned') || !['p_scale', 'p_latin_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Solve the Alchemy Scale & Vial Rack, align Stone Knights & trade with Ron!';
+        return 'Solve the Alchemy Scale & Potion Rack, align Stone Knights & trade with Ron!';
       }
       if (!['p_clock', 'p_seq_1', 'p_math_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Set the Astronomy Clock (with Ron\'s gear), Star Chart & Astrolabe, then pull the Timed Lever!';
+        return 'Set the Astronomy Clock (with Ron\'s gear), Star Chart & Astrolabe, then grab the Telescope Cloth & pull the Lever!';
       }
       if (s.solvedPuzzles.size < Object.keys(puzzles).length) {
-        return 'Solve the Torch Switchboard, Crystal Magic Square & Crest Mosaic in the Vault!';
+        return 'Solve the Vault puzzles and travel between Study, Dungeon & Astronomy to unlock the Cross-Room Vault Seal!';
       }
-      return 'All 11 castle seals unlocked! Exit through the shining Grand Doors!';
+      return 'All 12 castle seals unlocked! Exit through the shining Grand Doors!';
     }
   };
 }

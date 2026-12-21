@@ -13,16 +13,49 @@ import {
   buildOrderLogicPuzzle,
   buildSwitchboardPuzzle,
   buildClockPuzzle,
-  buildJigsawPuzzle
+  buildJigsawPuzzle,
+  buildVisualPatternPuzzle,
+  buildCrossClueLockPuzzle,
+  pickDynamicPuzzle
 } from '../puzzles/generator.js';
 
-export function createPetPalaceScenario(difficulty, seed) {
+export function createPetPalaceScenario(difficulty, seed, _customFriends = null, recentHistory = null) {
   const rng = createRng(seed ^ 0x77b41c);
+  const usedTrackers = { riddles: new Set(), words: new Set(), patterns: new Set() };
+
+  const p_master_seal = buildCrossClueLockPuzzle(rng, difficulty, {
+    title: 'Royal Three-Room Paw Seal',
+    storyPrompt: 'Combine the 3 royal pet codes collected across the Cozy Sunroom (Room 1), Treat Pantry (Room 2), and Hedge Garden (Room 3)!',
+    separator: '-',
+    parts: [
+      {
+        flag: 'pet_clue_sunroom',
+        roomName: 'Cozy Sunroom',
+        label: 'Royal Locket Box',
+        generate: (r) => ['BARK', 'PAWS', 'BOOP', 'WOOF'][Math.floor(r() * 4)]
+      },
+      {
+        flag: 'pet_clue_pantry',
+        roomName: 'Treat Pantry',
+        label: 'Bone Vault Menu',
+        generate: (r) => Math.floor(r() * 8) + 2
+      },
+      {
+        flag: 'pet_clue_garden',
+        roomName: 'Hedge Garden',
+        label: 'Hollow Stump Tag',
+        generate: (r) => ['SUN', 'OAK', 'SKY', 'DEW'][Math.floor(r() * 4)]
+      }
+    ]
+  });
 
   const puzzles = {
-    // Room 1: Cozy Sunroom (2 puzzles + Squeaky Ball trade with Poppy)
+    // Room 1: Cozy Sunroom (2 puzzles + Squeaky Ball trade with Poppy + Royal Locket Box)
     p_riddle_1: buildRiddlePuzzle(rng, difficulty, {
       title: "Poppy's Toy-Box Riddle",
+      theme: 'pets',
+      recentRiddles: recentHistory?.riddles,
+      usedRiddles: usedTrackers.riddles,
       pools: {
         cozy: [
           {
@@ -47,7 +80,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           {
             q: 'What has ears that cannot hear, a neck with no head, and holds cool water for thirsty pups?',
             answers: ['pitcher', 'bottle', 'jug', 'bowl'],
-            hint1: 'Wait — think of a water bottle or pitcher on a picnic table!'
+            hint1: 'Think of a water bottle or pitcher on a picnic table!'
           }
         ],
         sherlock: [
@@ -58,34 +91,55 @@ export function createPetPalaceScenario(difficulty, seed) {
             hint2: 'Miles has 7; giving 2 leaves him with 5 and gives Poppy 5!'
           },
           {
-            q: 'Two dogs race around a circular garden track. Poppy finishes one lap every 4 minutes and Miles finishes every 6 minutes. If they start together at 12:00, after how many minutes do they cross the starting line together again?',
+            q: 'Two dogs race around a circular garden track. Poppy finishes one lap every 4 minutes and Miles finishes every 6 minutes. If they start together at 12:00, after how many minutes do they cross together again?',
             answers: ['12', 'twelve', '12 minutes'],
             hint1: 'Find the smallest number that both 4 and 6 divide into evenly!'
           }
         ]
       }
     }),
-    p_latin_1: buildLatinGridPuzzle(rng, difficulty, {
-      title: 'Toy-Box Treat Logic Grid',
-      storyPrompt: 'Arrange Poppy\'s toys and treats so every row and column has each symbol once!',
-      symbols: ['🦴', '🎾', '⭐', '🐾']
-    }),
+    p_latin_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildLatinGridPuzzle(r, d, {
+        title: 'Toy-Box Treat Logic Grid',
+        storyPrompt: 'Arrange Poppy\'s toys and treats so every row and column has each symbol once!',
+        symbols: ['🦴', '🎾', '⭐', '🐾']
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Sunroom Rug Paw Pattern',
+        storyPrompt: 'Poppy arranged her favorite toys in a repeating pattern along the rug! Pick the missing tile.',
+        icons: ['🦴', '🎾', '⭐', '🐾', '🌻'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 2: Treat Pantry (2 puzzles + Cozy Dog Beds plate trick + Honey Bone treat)
+    // Room 2: Treat Pantry (2 puzzles + Cozy Dog Beds plate trick + Honey Bone + Menu Clue)
     p_scale: buildBalanceScalePuzzle(rng, difficulty, {
       title: 'Treat Pantry Biscuit Scale',
       symbols: ['🦴', '🍪', '⭐'],
       names: ['Golden Bone', 'Peanut Biscuit', 'Star Treat']
     }),
-    p_math_1: buildTargetMathPuzzle(rng, difficulty, {
-      title: 'Cookie Jar Number Trick',
-      storyPrompt: 'Pick and combine the biscuit jar numbers to hit the exact treat count!',
-      tokens: '🍪'
-    }),
+    p_math_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildTargetMathPuzzle(r, d, {
+        title: 'Cookie Jar Number Trick',
+        storyPrompt: 'Pick and combine the biscuit jar numbers to hit the exact treat count!',
+        tokens: '🍪'
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Cookie Jar Shelf Pattern',
+        storyPrompt: 'Spot the tasty pattern across the top shelf cookie jars! Pick the missing jar.',
+        icons: ['🍪', '🦴', '🧺', '🐾', '🐶'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 3: Whispering Hedge Garden (3 puzzles + Peanut Biscuit trade with Miles + Timed Garden Gate)
+    // Room 3: Whispering Hedge Garden (3 puzzles + Peanut Biscuit trade + Hollow Stump Key + Timed Gate)
     p_riddle: buildRiddlePuzzle(rng, difficulty, {
       title: "Barnaby the Owl's Garden Riddle",
+      theme: 'pets',
+      recentRiddles: recentHistory?.riddles,
+      usedRiddles: usedTrackers.riddles,
       pools: {
         cozy: [
           {
@@ -110,20 +164,20 @@ export function createPetPalaceScenario(difficulty, seed) {
             hint2: 'A one-word plural answer: "footsteps" or "pawprints"!'
           },
           {
-            q: 'Hoo-hoo! I speak without a mouth and hear without ears. I have no body, yet I wake right up when Miles barks in the courtyard. What am I?',
+            q: 'Hoo-hoo! I speak without a mouth and hear without ears. I wake right up when Miles barks in the courtyard. What am I?',
             answers: ['echo'],
             hint1: 'Shout "hello!" inside a stone archway and listen closely!'
           }
         ],
         sherlock: [
           {
-            q: 'Hoo-hoo! A garden pond doubles the size of its lily-pad patch every single day. On Day 24, the entire pond is completely covered. On which day was the pond exactly HALF covered?',
+            q: 'Hoo-hoo! A garden pond doubles its lily-pad patch every single day. On Day 24, the pond is completely covered. On which day was it HALF covered?',
             answers: ['23', 'day 23', 'twenty three', 'twenty-three'],
             hint1: 'Work backwards just one day from Day 24!',
-            hint2: 'If it DOUBLES every day, then the day right before full (Day 24) must be half!'
+            hint2: 'If it DOUBLES every day, the day right before full (Day 24) must be half!'
           },
           {
-            q: 'Hoo-hoo! I have cities without houses, forests without trees, and rivers without water. Poppy once tried to bury a bone right on top of me! What am I?',
+            q: 'Hoo-hoo! I have cities without houses, forests without trees, and rivers without water. What am I?',
             answers: ['map', 'atlas'],
             hint1: 'Explorers unfold me to find treasure or hidden rooms!'
           }
@@ -134,18 +188,27 @@ export function createPetPalaceScenario(difficulty, seed) {
       title: 'Paw-Print Stepping Stone Lock',
       storyPrompt: 'Miles dug up carved numbers along the garden stepping stones! Deduce the next number to unlock the Pavilion trail!'
     }),
-    p_order_1: buildOrderLogicPuzzle(rng, difficulty, {
-      title: 'Prize Garden Blooms',
-      storyPrompt: 'Arrange the four prize garden blooms left-to-right (Slots 1–4) using Barnaby\'s clues!',
-      items: [
-        { id: 'g0', name: 'Sunflower', icon: '🌻' },
-        { id: 'g1', name: 'Rose', icon: '🌹' },
-        { id: 'g2', name: 'Tulip', icon: '🌷' },
-        { id: 'g3', name: 'Daisy', icon: '🌼' }
-      ]
-    }),
+    p_order_1: pickDynamicPuzzle(rng, difficulty, recentHistory, usedTrackers, [
+      (r, d) => buildOrderLogicPuzzle(r, d, {
+        title: 'Prize Garden Blooms',
+        storyPrompt: 'Arrange the four prize garden blooms left-to-right (Slots 1–4) using Barnaby\'s clues!',
+        items: [
+          { id: 'g0', name: 'Sunflower', icon: '🌻' },
+          { id: 'g1', name: 'Rose', icon: '🌹' },
+          { id: 'g2', name: 'Tulip', icon: '🌷' },
+          { id: 'g3', name: 'Daisy', icon: '🌼' }
+        ]
+      }),
+      (r, d, rec, used) => buildVisualPatternPuzzle(r, d, {
+        title: 'Blooming Hedge Pattern',
+        storyPrompt: 'Barnaby noticed a repeating flower pattern along the garden border! Which bloom completes it?',
+        icons: ['🌻', '🌹', '🌷', '🌼', '🦋'],
+        recentPatterns: rec?.patterns,
+        usedPatterns: used.patterns
+      })
+    ]),
 
-    // Room 4: Royal Paw Pavilion (3 puzzles -> Royal Exit!)
+    // Room 4: Royal Paw Pavilion (4 puzzles incl. Master Seal -> Royal Exit!)
     p_switch: buildSwitchboardPuzzle(rng, difficulty, {
       title: 'Garden Fountain Valve Board',
       storyPrompt: 'Flip the brass garden valves ON and OFF until all golden fountain jets sparkle at once!',
@@ -159,8 +222,10 @@ export function createPetPalaceScenario(difficulty, seed) {
       title: 'Royal Portrait of Poppy & Miles',
       artTitle: 'Poppy & Miles Royal Portrait',
       artTheme: 'pets',
+      recentJigsaws: recentHistory?.jigsaws,
       storyPrompt: 'Swap the tiles back together to finish the golden portrait of Poppy and Miles!'
-    })
+    }),
+    p_master_seal
   };
 
   const rooms = [
@@ -186,7 +251,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'Treat Pantry',
-          fp: { x: 92, y: 54 },
+          fp: { x: 89, y: 50 },
           toRoom: 'pantry',
           toCol: 1,
           toRow: 4,
@@ -204,7 +269,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'sofa_cushion',
           col: 11,
           row: 6,
-          fp: { x: 78, y: 66 },
+          fp: { x: 71, y: 62 },
           name: 'Velvet Sofa Cushion',
           icon: '🛋️',
           hiddenItem: {
@@ -220,7 +285,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_toybox_riddle',
           col: 2,
           row: 2,
-          fp: { x: 22, y: 62 },
+          fp: { x: 18, y: 72 },
           name: "Poppy's Toy-Box Riddle",
           icon: '🧸',
           puzzleId: 'p_riddle_1',
@@ -231,12 +296,34 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_treat_grid',
           col: 11,
           row: 2,
-          fp: { x: 48, y: 80 },
+          fp: { x: 48, y: 82 },
           name: 'Sunroom Treat Grid',
           icon: '🐾',
           puzzleId: 'p_latin_1',
           alwaysLabel: true,
           rewardToast: 'Treat Logic Grid solved with zero repeats!'
+        },
+        {
+          id: 'obj_sunroom_locket',
+          col: 5,
+          row: 6,
+          fp: { x: 24, y: 52 },
+          name: 'Royal Locket Box',
+          icon: '🧰',
+          requiresItem: 'royal_collar_tag',
+          missingItemMessage: 'Locked with a golden paw tag! Lift the Hollow Stump in the Hedge Garden (Room 3) for the Royal Collar Key, then travel back here.',
+          unlockMessage: 'YIP! The Royal Collar Key clicks open Poppy\'s Royal Locket Box!',
+          rewardItem: {
+            id: 'crown_treat_medal',
+            name: 'Crown Treat Crest',
+            icon: '👑',
+            desc: 'Needed for the Royal Three-Room Paw Seal in Room 4!'
+          },
+          clue: {
+            flag: 'pet_clue_sunroom',
+            title: 'Royal Locket Box Code (Clue 1)',
+            text: `Inside gleams the 👑 Crown Treat Crest! Engraved under the lid is Sunroom Clue 1: "${p_master_seal.parts[0].value}".`
+          }
         }
       ],
       npcs: [
@@ -248,7 +335,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           voice: 'dog_high',
           col: 6,
           row: 3,
-          fp: { x: 42, y: 54 },
+          fp: { x: 48, y: 56 },
           trade: {
             wantsItemId: 'squeaky_ball',
             wantsLabel: '🎾 Squeaky Star Ball',
@@ -302,7 +389,7 @@ export function createPetPalaceScenario(difficulty, seed) {
       ],
       platesFlag: 'pet_beds_aligned',
       platesStationName: 'Align Cozy Dog Beds',
-      platesFp: { x: 48, y: 78 },
+      platesFp: { x: 26, y: 78 },
       platesPrompt: 'Slide both Cozy Dog Beds (🛏️) onto the two glowing Paw Plates (🐾) to open the Hedge Garden!',
       platesRewardToast: 'DING! Both Cozy Dog Beds rest on the paw plates!',
       blocks: [
@@ -325,7 +412,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           col: 7,
           row: 0,
           label: 'Hedge Garden',
-          fp: { x: 50, y: 48 },
+          fp: { x: 60, y: 46 },
           toRoom: 'garden',
           toCol: 7,
           toRow: 7,
@@ -341,8 +428,8 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'biscuit_tin',
           col: 11,
           row: 2,
-          fp: { x: 74, y: 44 },
-          name: 'Wicker Biscuit Tin',
+          fp: { x: 86, y: 78 },
+          name: 'Wicker Biscuit Basket',
           icon: '🧺',
           hiddenItem: {
             id: 'honey_bone',
@@ -357,7 +444,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_treat_scale',
           col: 2,
           row: 6,
-          fp: { x: 23, y: 60 },
+          fp: { x: 24, y: 48 },
           name: 'Biscuit Balance Scale',
           icon: '⚖️',
           puzzleId: 'p_scale',
@@ -368,12 +455,25 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_cookie_math',
           col: 11,
           row: 6,
-          fp: { x: 74, y: 66 },
+          fp: { x: 84, y: 36 },
           name: 'Cookie Jar Trick',
           icon: '🍪',
           puzzleId: 'p_math_1',
           alwaysLabel: true,
           rewardToast: 'Cookie jar numbers balanced!'
+        },
+        {
+          id: 'obj_pantry_menu',
+          col: 11,
+          row: 4,
+          fp: { x: 44, y: 66 },
+          name: 'Bone Vault Menu',
+          icon: '📜',
+          clue: {
+            flag: 'pet_clue_pantry',
+            title: 'Bone Vault Menu (Clue 2)',
+            text: `Written in paw ink on the Pantry Menu is Clue 2 for the Royal Paw Seal: "${p_master_seal.parts[1].value}".`
+          }
         }
       ],
       npcs: []
@@ -399,7 +499,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'sw_pet_pavilion',
           col: 11,
           row: 2,
-          fp: { x: 66, y: 48 },
+          fp: { x: 83, y: 54 },
           name: 'Timed Garden Lever',
           timed: true,
           message: 'The Royal Paw Pavilion arch swings open! Enter through before it latches!'
@@ -421,7 +521,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'Paw Pavilion',
-          fp: { x: 50, y: 42 },
+          fp: { x: 50, y: 38 },
           toRoom: 'pavilion',
           toCol: 1,
           toRow: 4,
@@ -437,7 +537,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'flower_pot',
           col: 2,
           row: 6,
-          fp: { x: 14, y: 78 },
+          fp: { x: 27, y: 68 },
           name: 'Terracotta Flower Pot',
           icon: '🪴',
           hiddenItem: {
@@ -446,6 +546,25 @@ export function createPetPalaceScenario(difficulty, seed) {
             icon: '🥠',
             desc: "Miles' favorite crunchy garden snack!"
           }
+        },
+        {
+          id: 'garden_stump',
+          col: 9,
+          row: 2,
+          fp: { x: 88, y: 76 },
+          name: 'Hollow Tree Stump',
+          icon: '🪵',
+          hiddenItem: {
+            id: 'royal_collar_tag',
+            name: 'Royal Collar Key',
+            icon: '🏷️',
+            desc: 'Travel BACK to Cozy Sunroom to unlock Poppy\'s Royal Locket Box!'
+          },
+          clue: {
+            flag: 'pet_clue_garden',
+            title: 'Hollow Stump Tag (Clue 3)',
+            text: `Inside the hollow stump rests the 🏷️ Royal Collar Key (for the Sunroom Locket back in Room 1) plus Garden Clue 3: "${p_master_seal.parts[2].value}".`
+          }
         }
       ],
       objects: [
@@ -453,7 +572,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_owl_pedestal',
           col: 4,
           row: 2,
-          fp: { x: 22, y: 52 },
+          fp: { x: 14, y: 68 },
           name: "Barnaby's Riddle Stone",
           icon: '🦉',
           puzzleId: 'p_riddle',
@@ -464,7 +583,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_flower_order',
           col: 9,
           row: 6,
-          fp: { x: 82, y: 58 },
+          fp: { x: 73, y: 68 },
           name: 'Prize Garden Blooms',
           icon: '🌻',
           puzzleId: 'p_order_1',
@@ -475,7 +594,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_stone_seq',
           col: 11,
           row: 6,
-          fp: { x: 50, y: 74 },
+          fp: { x: 52, y: 76 },
           name: 'Stepping-Stone Lock',
           icon: '🐾',
           puzzleId: 'p_sequence',
@@ -492,7 +611,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           voice: 'dog_low',
           col: 6,
           row: 5,
-          fp: { x: 35, y: 70 },
+          fp: { x: 46, y: 54 },
           trade: {
             wantsItemId: 'peanut_biscuit',
             wantsLabel: '🥠 Crunchy Peanut Biscuit',
@@ -508,7 +627,7 @@ export function createPetPalaceScenario(difficulty, seed) {
             if (tradeDone) return { text: 'Woof! *Proud tail wags!* Use that Brass Valve Handle in the Royal Paw Pavilion!' };
             if (canTrade) return { text: 'Arf! Woof! Miles sniffs your Crunchy Peanut Biscuit and taps his paw on a buried Brass Valve Handle!' };
             return {
-              text: 'Woof! I buried the Pavilion\'s Brass Valve Handle right here! Lift that Terracotta Flower Pot on the lower-left for my Crunchy Peanut Biscuit and we\'ll trade!'
+              text: 'Woof! I buried the Pavilion\'s Brass Valve Handle right here! Lift that Terracotta Flower Pot for my Crunchy Peanut Biscuit, and peek inside the Hollow Stump too!'
             };
           },
           getHint: (s) => {
@@ -527,10 +646,10 @@ export function createPetPalaceScenario(difficulty, seed) {
           voice: 'owl',
           col: 2,
           row: 2,
-          fp: { x: 18, y: 34 },
+          fp: { x: 14, y: 48 },
           getDialogue: (s) => {
             if (s.solvedPuzzles.has('p_riddle')) {
-              return { text: 'Hoo-hoo! Splendid wisdom! Do not forget Miles\' buried handle, the Stepping Stones, and the Prize Blooms!' };
+              return { text: 'Hoo-hoo! Splendid wisdom! Do not forget Miles\' buried handle, the Hollow Tree Stump Key, the Stepping Stones, and the Prize Blooms!' };
             }
             return { text: 'Hoo-hoo! Welcome, young detective! Inspect my Riddle Stone right below me and prove your keen eye!' };
           },
@@ -570,11 +689,11 @@ export function createPetPalaceScenario(difficulty, seed) {
           col: 13,
           row: 4,
           label: 'ROYAL EXIT',
-          fp: { x: 70, y: 48 },
+          fp: { x: 64, y: 48 },
           isExit: true,
           lock: {
             allPuzzles: Object.keys(puzzles),
-            hintText: 'The Royal Garden Gate opens once all 10 Pet Palace puzzles are complete!'
+            hintText: `The Royal Garden Gate opens once all ${Object.keys(puzzles).length} Pet Palace puzzles (including the Royal Paw Seal) are complete!`
           }
         }
       ],
@@ -583,7 +702,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_fountain_board',
           col: 4,
           row: 2,
-          fp: { x: 27, y: 58 },
+          fp: { x: 17, y: 52 },
           name: 'Fountain Valve Board',
           icon: '⛲',
           requiresItem: 'valve_handle',
@@ -597,7 +716,7 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_pet_clock',
           col: 7,
           row: 2,
-          fp: { x: 45, y: 44 },
+          fp: { x: 39, y: 58 },
           name: 'Royal Sundial Clock',
           icon: '🕰️',
           puzzleId: 'p_clock',
@@ -608,12 +727,26 @@ export function createPetPalaceScenario(difficulty, seed) {
           id: 'obj_pet_portrait',
           col: 7,
           row: 6,
-          fp: { x: 88, y: 44 },
+          fp: { x: 90, y: 44 },
           name: 'Poppy & Miles Portrait',
           icon: '🖼️',
           puzzleId: 'p_jigsaw',
           alwaysLabel: true,
           rewardToast: 'Adorable! The Royal Portrait of Poppy & Miles snaps into place!'
+        },
+        {
+          id: 'obj_pavilion_pedestal',
+          col: 10,
+          row: 6,
+          fp: { x: 78, y: 72 },
+          name: 'Royal Three-Room Paw Seal',
+          icon: '🔐',
+          requiresItem: 'crown_treat_medal',
+          missingItemMessage: 'Needs the 👑 Crown Treat Crest! Grab the Royal Collar Key in the Hedge Garden Hollow Stump, travel back to the Sunroom to open the Locket Box, then return here!',
+          unlockMessage: 'The Crown Treat Crest gleams! Enter the 3 codes from Sunroom, Treat Pantry & Hedge Garden.',
+          puzzleId: 'p_master_seal',
+          alwaysLabel: true,
+          rewardToast: 'YIP-HOORAY! The Royal Three-Room Paw Seal opens!'
         }
       ],
       npcs: []
@@ -623,13 +756,13 @@ export function createPetPalaceScenario(difficulty, seed) {
   return {
     id: 'pets',
     title: 'Secret Pet Palace & Garden',
-    subtitle: 'Poppy & Miles · 4 Rooms · 10 Puzzles',
+    subtitle: 'Poppy & Miles · 4 Rooms · 11 Puzzles',
     theme: 'pets',
     seed,
     startRoomId: 'sunroom',
     castNames: ['Poppy 🐕', 'Miles 🐕', 'Barnaby 🦉'],
-    description: 'Explore the sunny Pet Palace with Poppy & Miles! Play fetch for treats, solve toy-box logic grids, balance biscuit scales, outwit Barnaby, and set the Royal Sundial.',
-    introJournal: 'Poppy and Miles accidentally locked the Royal Garden Gate during hide-and-seek! Help both pups solve every puzzle, trick, and treat quest across all 4 rooms.',
+    description: 'Explore the sunny Pet Palace with Poppy & Miles! Play fetch for treats, solve toy-box logic grids, balance biscuit scales, outwit Barnaby, and combine cross-room paw clues.',
+    introJournal: 'Poppy and Miles accidentally locked the Royal Garden Gate during hide-and-seek! Travel back & forth across all 4 chambers to help both pups escape.',
     endingStory: 'YIP! WOOF! The Royal Garden Gate bursts open with fluttering petals! Poppy leaps into your arms, Miles does zoomies around the fountain, and Barnaby crowns you with the Royal Paw Trophy!',
     puzzles,
     rooms,
@@ -641,12 +774,12 @@ export function createPetPalaceScenario(difficulty, seed) {
         return 'Align both Cozy Dog Beds & solve the Biscuit Scale and Cookie Jar Trick in the Pantry!';
       }
       if (!s.flags.has('traded_miles') || !['p_riddle', 'p_sequence', 'p_order_1'].every((id) => s.solvedPuzzles.has(id))) {
-        return 'Trade Miles his Peanut Biscuit & solve Barnaby\'s Riddle, Stepping Stones, and Blooms!';
+        return 'Trade Miles his Peanut Biscuit, check the Hollow Stump & solve Barnaby\'s Garden locks!';
       }
       if (s.solvedPuzzles.size < Object.keys(puzzles).length) {
-        return 'Power the Fountain Valves, set the Royal Sundial Clock & restore Poppy & Miles\' Portrait!';
+        return 'Solve the Pavilion puzzles and travel between Sunroom, Pantry & Garden for the Royal Paw Seal!';
       }
-      return 'All 10 Pet Palace puzzles solved! Walk out the shining Royal Exit!';
+      return 'All 11 Pet Palace puzzles solved! Walk out the shining Royal Exit!';
     }
   };
 }

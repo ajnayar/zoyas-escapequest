@@ -98,6 +98,7 @@ export class EscapeGameEngine {
       collectedItems: new Set(savedState?.collectedItems || []),
       solvedPuzzles: new Set(savedState?.solvedPuzzles || []),
       flags: new Set(savedState?.flags || []),
+      visitedRooms: new Set(savedState?.visitedRooms || [startRoom.id]),
       switches: { ...(savedState?.switches || {}) },
       leverTimers: {}, // switchId -> remaining seconds
       journal: savedState?.journal ? [...savedState.journal] : [
@@ -758,9 +759,16 @@ export class EscapeGameEngine {
 
     if (prop.hiddenItem) {
       this.giveItem(prop.hiddenItem);
+      if (prop.rewardFlag) s.flags.add(prop.rewardFlag);
+      if (prop.clue) {
+        this.addJournalEntry(`clue_${prop.id}`, prop.clue.title, prop.clue.text);
+        if (prop.clue.flag) s.flags.add(prop.clue.flag);
+      }
       this.callbacks.onToast(`Lifted ${prop.name} and found ${prop.hiddenItem.icon} ${prop.hiddenItem.name}!`);
     } else if (prop.clue) {
       this.addJournalEntry(`clue_${prop.id}`, prop.clue.title, prop.clue.text);
+      if (prop.clue.flag) s.flags.add(prop.clue.flag);
+      if (prop.rewardFlag) s.flags.add(prop.rewardFlag);
       this.callbacks.onToast(`Lifted ${prop.name} — secret note added to your Clues Journal!`);
     } else if (prop.flagReward) {
       s.flags.add(prop.flagReward);
@@ -821,6 +829,11 @@ export class EscapeGameEngine {
         if (obj.rewardFlag && !obj.puzzleId) {
           s.flags.add(obj.rewardFlag);
         }
+        if (obj.clue && !obj.puzzleId) {
+          this.addJournalEntry(`obj_${obj.id}`, obj.clue.title, obj.clue.text);
+          if (obj.clue.flag) s.flags.add(obj.clue.flag);
+          this.callbacks.onOpenInspect(obj.name, obj.icon, obj.clue.text);
+        }
         this.emitHudUpdate();
         this.saveNow();
         if (!obj.puzzleId) return;
@@ -852,6 +865,8 @@ export class EscapeGameEngine {
     // 4. Inspectable clue / lore object
     if (obj.clue) {
       this.addJournalEntry(`obj_${obj.id}`, obj.clue.title, obj.clue.text);
+      if (obj.clue.flag) s.flags.add(obj.clue.flag);
+      if (obj.rewardFlag) s.flags.add(obj.rewardFlag);
       sound.playTalk(500);
       this.callbacks.onOpenInspect(obj.name, obj.icon, obj.clue.text);
       this.emitHudUpdate();
@@ -979,6 +994,7 @@ export class EscapeGameEngine {
     if (!targetRoom) return;
     s.currentRoomId = targetRoom.id;
     s.currentRoom = targetRoom;
+    s.visitedRooms.add(targetRoom.id);
     s.player.x = door.toCol * TILE + TILE / 2;
     s.player.y = door.toRow * TILE + TILE / 2;
     s.path = [];
@@ -987,6 +1003,34 @@ export class EscapeGameEngine {
     this.callbacks.onToast(`Entered ${targetRoom.name}`);
     this.emitHudUpdate();
     this.saveNow();
+  }
+
+  quickTravelToRoom(roomId) {
+    const s = this.state;
+    if (!s || roomId === s.currentRoomId) return false;
+    if (Object.keys(s.leverTimers).length > 0) {
+      sound.playError();
+      this.callbacks.onToast('Finish or sprint through the active timed lever first!');
+      return false;
+    }
+    if (!s.visitedRooms.has(roomId)) {
+      sound.playError();
+      this.callbacks.onToast('Explore and unlock the door to this room first!');
+      return false;
+    }
+    const targetRoom = s.roomsById.get(roomId);
+    if (!targetRoom) return false;
+    s.currentRoomId = targetRoom.id;
+    s.currentRoom = targetRoom;
+    s.player.x = targetRoom.spawn.col * TILE + TILE / 2;
+    s.player.y = targetRoom.spawn.row * TILE + TILE / 2;
+    s.path = [];
+    s.pendingTarget = null;
+    sound.playUnlock();
+    this.callbacks.onToast(`Fast-traveled to ${targetRoom.name}`);
+    this.emitHudUpdate();
+    this.saveNow();
+    return true;
   }
 
   giveItem(item) {
@@ -1090,6 +1134,7 @@ export class EscapeGameEngine {
       collectedItems: [...s.collectedItems],
       solvedPuzzles: [...s.solvedPuzzles],
       flags: [...s.flags],
+      visitedRooms: [...s.visitedRooms],
       switches: { ...s.switches },
       journal: s.journal,
       blocksByRoom: s.blocksByRoom,

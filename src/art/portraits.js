@@ -13,7 +13,11 @@ const REALISTIC_PORTRAITS = {
   hagrid: './assets/portraits/hagrid.jpg',
   george: './assets/portraits/george.jpg',
   julian: './assets/portraits/julian.jpg',
-  anne: './assets/portraits/anne.jpg'
+  anne: './assets/portraits/anne.jpg',
+  timmy: './assets/portraits/timmy.jpg',
+  poppy: './assets/portraits/poppy.jpg',
+  miles: './assets/portraits/miles.jpg',
+  barnaby: './assets/portraits/barnaby.jpg'
 };
 
 export function renderHumanPortrait(cfg = {}, bg = '#f3ebd8') {
