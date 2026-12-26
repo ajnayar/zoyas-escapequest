@@ -7,6 +7,8 @@
 
 import { getFirstPersonBackdropSrc } from '../art/firstPersonScenes.js';
 import { renderNpcPortrait } from '../art/portraits.js';
+import { AMBIENT_ARTIFACTS } from '../puzzles/megaVault.js';
+import { sound } from '../audio/sound.js';
 
 export class FirstPersonView {
   constructor(containerEl, engine) {
@@ -21,6 +23,10 @@ export class FirstPersonView {
     this.atmosphereEl = document.createElement('div');
     this.atmosphereEl.className = 'fp-atmosphere';
 
+    this.particlesEl = document.createElement('div');
+    this.particlesEl.className = 'fp-particles';
+    this.particlesEl.setAttribute('aria-hidden', 'true');
+
     this.hotspotLayer = document.createElement('div');
     this.hotspotLayer.className = 'fp-hotspots';
 
@@ -28,24 +34,70 @@ export class FirstPersonView {
     this.navBar.className = 'fp-room-nav';
 
     this.container.innerHTML = '';
-    this.container.append(this.backdropImg, this.atmosphereEl, this.hotspotLayer, this.navBar);
+    this.container.append(this.backdropImg, this.atmosphereEl, this.particlesEl, this.hotspotLayer, this.navBar);
+  }
+
+  renderParticles(theme) {
+    const glyphMap = {
+      wizard: ['✨', '⭐', '·', '✦'],
+      smuggler: ['·', '✨', '🌊', '◦'],
+      school: ['✨', '·', '✦', '°'],
+      pets: ['🌸', '✨', '🦋', '·']
+    };
+    const glyphs = glyphMap[theme] || glyphMap.wizard;
+    this.particlesEl.innerHTML = '';
+    for (let i = 0; i < 12; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'fp-particle';
+      sp.textContent = glyphs[i % glyphs.length];
+      sp.style.left = `${(i * 8.3 + 4) % 96}%`;
+      sp.style.top = `${(i * 13 + 8) % 80}%`;
+      sp.style.animationDelay = `${(i * 0.55).toFixed(2)}s`;
+      sp.style.animationDuration = `${(5.2 + (i % 4) * 1.4).toFixed(2)}s`;
+      this.particlesEl.appendChild(sp);
+    }
   }
 
   render(state) {
     if (!state || !state.currentRoom) return;
     const room = state.currentRoom;
+    const theme = room.themeOverride || state.scenario.theme;
     const roomKey = `${state.scenario.id}:${room.id}`;
 
     if (this.lastRoomKey !== roomKey) {
       this.lastRoomKey = roomKey;
       this.backdropImg.src = getFirstPersonBackdropSrc(state.scenario.id, room.id);
-      this.atmosphereEl.dataset.theme = room.themeOverride || state.scenario.theme;
+      this.atmosphereEl.dataset.theme = theme;
+      this.renderParticles(theme);
     }
 
     this.hotspotLayer.innerHTML = '';
     this.navBar.innerHTML = '';
 
     const glow = state.glowHotspots;
+
+    // 0. Animated Interactive Background Artifacts (sparkle whispers & bonus fun!)
+    const artifacts = AMBIENT_ARTIFACTS[state.scenario.id] || AMBIENT_ARTIFACTS.wizard;
+    artifacts.forEach((art, idx) => {
+      const ab = document.createElement('button');
+      ab.type = 'button';
+      ab.className = `fp-ambient-artifact is-anim-${art.anim || 'drift'}`;
+      ab.style.left = `${art.x}%`;
+      ab.style.top = `${art.y}%`;
+      ab.style.animationDelay = `${(idx * 0.45).toFixed(2)}s`;
+      ab.title = art.name;
+      ab.setAttribute('aria-label', `Inspect ${art.name}`);
+      ab.innerHTML = `<span class="fp-ambient-icon">${art.icon}</span>`;
+      ab.addEventListener('click', () => {
+        sound.ensureContext();
+        sound.playTalk(680 + idx * 55);
+        ab.classList.remove('is-burst');
+        void ab.offsetWidth;
+        ab.classList.add('is-burst');
+        this.engine.callbacks.onToast(`${art.icon} ${art.name}: ${art.note}`);
+      });
+      this.hotspotLayer.appendChild(ab);
+    });
 
     // 1. Doors: forward/exit doors sit right on the painted doorway; back doors (←) sit neatly in bottom navBar
     for (const door of room.doors || []) {
@@ -151,8 +203,8 @@ export class FirstPersonView {
       this.hotspotLayer.appendChild(btn);
     }
 
-    // 6. Realistic Character Portraits Standing in the Scene
-    for (const npc of room.npcs || []) {
+    // 6. Bigger, Animated Realistic Character Portraits Standing in the Scene
+    (room.npcs || []).forEach((npc, idx) => {
       const hasAlert = state.doesNpcHaveAlert(npc);
       const pos = npc.fp || mapTileToFp(npc.col, npc.row);
 
@@ -161,6 +213,7 @@ export class FirstPersonView {
       card.className = 'fp-npc-standee' + (hasAlert ? ' has-alert' : '');
       card.style.left = `${pos.x}%`;
       card.style.top = `${pos.y}%`;
+      card.style.animationDelay = `${(idx * 0.6).toFixed(2)}s`;
       card.innerHTML = `
         <div class="fp-npc-frame">
           ${renderNpcPortrait(npc.portraitId, npc.customFriend || null)}
@@ -170,7 +223,7 @@ export class FirstPersonView {
       `;
       card.addEventListener('click', () => this.engine.interactNpc(npc));
       this.hotspotLayer.appendChild(card);
-    }
+    });
   }
 }
 

@@ -2338,7 +2338,96 @@ body[data-mode="dark"] .modal-close:hover {
   border-color: #84e8b0;
 }
 
-/* Realistic Character Standees Inside the 2D Room */
+/* Animated Floating Atmospheric Particles */
+.fp-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.fp-particle {
+  position: absolute;
+  font-size: clamp(0.75rem, 1.3vw, 1.15rem);
+  opacity: 0.55;
+  animation: fpParticleFloat 6s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 228, 140, 0.65));
+}
+
+@keyframes fpParticleFloat {
+  0%, 100% { transform: translate(0, 0) scale(0.92); opacity: 0.35; }
+  50% { transform: translate(8px, -14px) scale(1.16); opacity: 0.85; }
+}
+
+/* Clickable Animated Background Scene Artifacts */
+.fp-ambient-artifact {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(38px, 4.4vw, 52px);
+  height: clamp(38px, 4.4vw, 52px);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 232, 165, 0.55);
+  background: radial-gradient(circle, rgba(255, 225, 130, 0.32), rgba(20, 28, 24, 0.42));
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 0 14px rgba(255, 214, 110, 0.35);
+}
+
+.fp-ambient-artifact:hover {
+  transform: translate(-50%, -50%) scale(1.22);
+  box-shadow: 0 0 22px rgba(255, 228, 130, 0.78);
+  z-index: 6;
+}
+
+.fp-ambient-icon {
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  line-height: 1;
+}
+
+.fp-ambient-artifact.is-anim-flicker { animation: artFlicker 2.6s ease-in-out infinite; }
+.fp-ambient-artifact.is-anim-drift   { animation: artDrift 4.4s ease-in-out infinite; }
+.fp-ambient-artifact.is-anim-bubble  { animation: artBubble 3.2s ease-in-out infinite; }
+.fp-ambient-artifact.is-anim-tick    { animation: artTick 2.2s ease-in-out infinite; }
+.fp-ambient-artifact.is-anim-spin    { animation: artSpin 7s linear infinite; }
+.fp-ambient-artifact.is-anim-pulse   { animation: artPulse 2.8s ease-in-out infinite; }
+.fp-ambient-artifact.is-burst        { animation: artBurst 0.5s ease-out; }
+
+@keyframes artFlicker {
+  0%, 100% { filter: brightness(1); transform: translate(-50%, -50%) scale(1); }
+  50% { filter: brightness(1.32); transform: translate(-50%, -53%) scale(1.06); }
+}
+@keyframes artDrift {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-45%, -62%); }
+}
+@keyframes artBubble {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.96); }
+  50% { transform: translate(-50%, -58%) scale(1.08); }
+}
+@keyframes artTick {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-7deg); }
+  50% { transform: translate(-50%, -50%) rotate(7deg); }
+}
+@keyframes artSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@keyframes artPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 214, 110, 0.3); }
+  50% { box-shadow: 0 0 24px rgba(255, 214, 110, 0.78); }
+}
+@keyframes artBurst {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  45% { transform: translate(-50%, -60%) scale(1.42); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Bigger, Animated Realistic Character Standees Inside the 2D Room */
 .fp-npc-standee {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -2349,56 +2438,75 @@ body[data-mode="dark"] .modal-close:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   z-index: 4;
-  transition: transform 0.16s ease;
+  transition: transform 0.18s ease;
+  animation: npcBob 3.6s ease-in-out infinite;
+}
+
+@keyframes npcBob {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-50%, -55%); }
 }
 
 .fp-npc-standee:hover {
-  transform: translate(-50%, -55%) scale(1.07);
-  z-index: 7;
+  animation-play-state: paused;
+  transform: translate(-50%, -58%) scale(1.1);
+  z-index: 8;
 }
 
 .fp-npc-frame {
   position: relative;
-  width: clamp(58px, 7.2vw, 84px);
-  height: clamp(58px, 7.2vw, 84px);
+  width: clamp(80px, 10vw, 118px);
+  height: clamp(80px, 10vw, 118px);
   border-radius: 50%;
   overflow: hidden;
-  border: 3px solid #f4ca5c;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  border: 3.5px solid #f4ca5c;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.62);
   background: #24332c;
 }
 
 .fp-npc-standee.has-alert .fp-npc-frame {
-  box-shadow: 0 0 0 4px rgba(244, 202, 92, 0.45), 0 8px 20px rgba(0, 0, 0, 0.55);
+  animation: npcAuraPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes npcAuraPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(244, 202, 92, 0.45), 0 12px 26px rgba(0, 0, 0, 0.62); }
+  50% { box-shadow: 0 0 0 9px rgba(244, 202, 92, 0.2), 0 12px 28px rgba(0, 0, 0, 0.68); }
 }
 
 .fp-npc-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 22px;
-  height: 22px;
+  top: 7px;
+  right: 9px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: #f6c84c;
   color: #281903;
   border: 2px solid #fff7db;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 900;
   display: grid;
   place-items: center;
+  animation: badgeHop 1.5s ease-in-out infinite;
+}
+
+@keyframes badgeHop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
 }
 
 .fp-npc-name {
-  background: rgba(18, 24, 21, 0.88);
+  background: rgba(18, 24, 21, 0.92);
   color: #fff6df;
-  border: 1px solid rgba(244, 202, 92, 0.45);
+  border: 1.5px solid rgba(244, 202, 92, 0.55);
   border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 0.74rem;
+  padding: 3px 12px;
+  font-size: 0.8rem;
   font-weight: 800;
   white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 /* Bottom Room Door Navigation Strip inside First-Person Frame */

@@ -6,6 +6,7 @@
  */
 
 import { RIDDLE_VAULT } from './riddles.js';
+import { EXTRA_RIDDLES, EXTRA_CIPHER_WORDS, EXTRA_MATH_TRIVIA } from './megaVault.js';
 
 export function createRng(seed) {
   let s = (seed >>> 0) || 1337;
@@ -581,7 +582,9 @@ export function buildRiddlePuzzle(rng, difficulty, config) {
     ? (RIDDLE_VAULT[config.theme][difficulty] || RIDDLE_VAULT[config.theme].cozy)
     : [];
   const customPool = config.pools ? (config.pools[difficulty] || config.pools.cozy || []) : [];
-  const pool = [...vaultPool, ...customPool];
+  const megaPool = EXTRA_RIDDLES[difficulty] || EXTRA_RIDDLES.cozy || [];
+  const mathPool = config.includeMathTrivia ? (EXTRA_MATH_TRIVIA[difficulty] || EXTRA_MATH_TRIVIA.cozy || []) : [];
+  const pool = [...vaultPool, ...customPool, ...megaPool, ...mathPool];
 
   const item = pickFresh(
     rng,
@@ -591,17 +594,24 @@ export function buildRiddlePuzzle(rng, difficulty, config) {
     config.usedRiddles
   );
 
+  const firstAns = item.answers[0] || '';
+  const defaultHint2 = `It has ${firstAns.length} letter${firstAns.length === 1 ? '' : 's'} and starts with "${firstAns[0]?.toUpperCase() || '?'}".`;
+  const defaultHint3 = firstAns.length > 2
+    ? `Help Line: Starts with "${firstAns.slice(0, 2).toUpperCase()}" and ends with "${firstAns.slice(-1).toUpperCase()}".`
+    : `Help Line: Double-check the exact short answer — it's ${firstAns.length} character${firstAns.length === 1 ? '' : 's'} long!`;
+
   return {
     type: 'riddle',
     riddleId: item.id || item.q.slice(0, 32),
-    badge: 'Story Riddle',
+    badge: config.badge || 'Story Riddle',
     title: config.title,
     prompt: item.q,
     choices: difficulty === 'cozy' && item.choices ? shuffle(rng, item.choices) : null,
     answers: item.answers.map((a) => a.toLowerCase()),
     hints: [
-      item.hint1,
-      item.hint2 || `Think of a ${item.answers[0].length}-letter word starting with "${item.answers[0][0].toUpperCase()}".`
+      item.hint1 || 'Read every single word of the riddle carefully!',
+      item.hint2 || defaultHint2,
+      item.hint3 || defaultHint3
     ]
   };
 }

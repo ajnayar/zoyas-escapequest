@@ -75,16 +75,24 @@ export class PuzzleModalController {
 
   revealNextHint() {
     if (!this.currentPuzzle?.hints?.length) return;
-    const idx = Math.min(this.hintStep, this.currentPuzzle.hints.length - 1);
-    this.hintStep = Math.min(this.hintStep + 1, this.currentPuzzle.hints.length);
+    const total = this.currentPuzzle.hints.length;
+    this.hintStep = Math.min(this.hintStep + 1, total);
     this.hintBox.hidden = false;
-    this.hintBox.textContent = `💡 Hint ${this.hintStep}: ${this.currentPuzzle.hints[idx]}`;
-    sound.playTalk(540);
-    if (this.hintStep >= this.currentPuzzle.hints.length) {
-      this.hintBtn.textContent = '💡 All Hints Shown';
+    this.hintBox.innerHTML = this.currentPuzzle.hints
+      .slice(0, this.hintStep)
+      .map((text, i) => {
+        const label = i === 0 ? 'Clue 1' : i === total - 1 && total >= 3 ? `Help Line ${i + 1}` : `Clue ${i + 1}`;
+        const div = document.createElement('div');
+        div.textContent = `💡 ${label}: ${text}`;
+        return div.outerHTML;
+      })
+      .join('');
+    sound.playTalk(540 + this.hintStep * 45);
+    if (this.hintStep >= total) {
+      this.hintBtn.textContent = `💡 All ${total} Clues Shown`;
       this.hintBtn.disabled = true;
     } else {
-      this.hintBtn.textContent = `💡 Hint (${this.hintStep}/${this.currentPuzzle.hints.length})`;
+      this.hintBtn.textContent = `💡 Next Clue (${this.hintStep}/${total})`;
     }
   }
 
