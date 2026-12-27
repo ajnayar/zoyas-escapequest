@@ -2360,77 +2360,63 @@ body[data-mode="dark"] .modal-close:hover {
   50% { transform: translate(8px, -14px) scale(1.16); opacity: 0.85; }
 }
 
-/* Clickable Animated Background Scene Artifacts */
-.fp-ambient-artifact {
+/* Subtle Diegetic Interactive Zones Mapped Directly onto Painted Room Objects */
+.fp-scene-zone {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: clamp(38px, 4.4vw, 52px);
-  height: clamp(38px, 4.4vw, 52px);
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 232, 165, 0.55);
-  background: radial-gradient(circle, rgba(255, 225, 130, 0.32), rgba(20, 28, 24, 0.42));
-  backdrop-filter: blur(2px);
+  background: transparent;
+  border: 2px dashed transparent;
+  border-radius: 16px;
   cursor: pointer;
-  display: grid;
-  place-items: center;
-  z-index: 2;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-  box-shadow: 0 0 14px rgba(255, 214, 110, 0.35);
+  z-index: 3;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  padding: 0;
 }
 
-.fp-ambient-artifact:hover {
-  transform: translate(-50%, -50%) scale(1.22);
-  box-shadow: 0 0 22px rgba(255, 228, 130, 0.78);
-  z-index: 6;
+.fp-scene-zone.is-glow {
+  border-color: rgba(255, 224, 122, 0.55);
+  box-shadow: inset 0 0 18px rgba(255, 220, 110, 0.16);
 }
 
-.fp-ambient-icon {
-  font-size: clamp(1.15rem, 2vw, 1.5rem);
-  line-height: 1;
+.fp-scene-zone:hover,
+.fp-scene-zone:focus-visible {
+  border-color: rgba(255, 234, 148, 0.92);
+  background: radial-gradient(circle, rgba(255, 232, 140, 0.22), rgba(255, 214, 102, 0.04));
+  box-shadow: 0 0 24px rgba(255, 224, 120, 0.55);
+  z-index: 7;
+  outline: none;
 }
 
-.fp-ambient-artifact.is-anim-flicker { animation: artFlicker 2.6s ease-in-out infinite; }
-.fp-ambient-artifact.is-anim-drift   { animation: artDrift 4.4s ease-in-out infinite; }
-.fp-ambient-artifact.is-anim-bubble  { animation: artBubble 3.2s ease-in-out infinite; }
-.fp-ambient-artifact.is-anim-tick    { animation: artTick 2.2s ease-in-out infinite; }
-.fp-ambient-artifact.is-anim-spin    { animation: artSpin 7s linear infinite; }
-.fp-ambient-artifact.is-anim-pulse   { animation: artPulse 2.8s ease-in-out infinite; }
-.fp-ambient-artifact.is-burst        { animation: artBurst 0.5s ease-out; }
-
-@keyframes artFlicker {
-  0%, 100% { filter: brightness(1); transform: translate(-50%, -50%) scale(1); }
-  50% { filter: brightness(1.32); transform: translate(-50%, -53%) scale(1.06); }
-}
-@keyframes artDrift {
-  0%, 100% { transform: translate(-50%, -50%); }
-  50% { transform: translate(-45%, -62%); }
-}
-@keyframes artBubble {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.96); }
-  50% { transform: translate(-50%, -58%) scale(1.08); }
-}
-@keyframes artTick {
-  0%, 100% { transform: translate(-50%, -50%) rotate(-7deg); }
-  50% { transform: translate(-50%, -50%) rotate(7deg); }
-}
-@keyframes artSpin {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to { transform: translate(-50%, -50%) rotate(360deg); }
-}
-@keyframes artPulse {
-  0%, 100% { box-shadow: 0 0 10px rgba(255, 214, 110, 0.3); }
-  50% { box-shadow: 0 0 24px rgba(255, 214, 110, 0.78); }
-}
-@keyframes artBurst {
-  0% { transform: translate(-50%, -50%) scale(1); }
-  45% { transform: translate(-50%, -60%) scale(1.42); }
-  100% { transform: translate(-50%, -50%) scale(1); }
-}
-
-/* Bigger, Animated Realistic Character Standees Inside the 2D Room */
-.fp-npc-standee {
+.fp-scene-tip {
   position: absolute;
-  transform: translate(-50%, -50%);
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(16, 24, 20, 0.92);
+  color: #fff6dc;
+  border: 1.5px solid rgba(246, 208, 104, 0.72);
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.fp-scene-zone:hover .fp-scene-tip,
+.fp-scene-zone:focus-visible .fp-scene-tip,
+.fp-scene-zone.is-glow .fp-scene-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Full-Body Animated Articulated Characters Standing in the Scene */
+.fp-npc-actor {
+  position: absolute;
+  transform: translate(-50%, -62%);
   background: transparent;
   border: none;
   padding: 0;
@@ -2438,47 +2424,126 @@ body[data-mode="dark"] .modal-close:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   z-index: 4;
-  transition: transform 0.18s ease;
-  animation: npcBob 3.6s ease-in-out infinite;
+  transition: transform 0.18s ease, filter 0.18s ease;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.52));
 }
 
-@keyframes npcBob {
-  0%, 100% { transform: translate(-50%, -50%); }
-  50% { transform: translate(-50%, -55%); }
-}
-
-.fp-npc-standee:hover {
-  animation-play-state: paused;
-  transform: translate(-50%, -58%) scale(1.1);
+.fp-npc-actor:hover,
+.fp-npc-actor:focus-visible {
+  transform: translate(-50%, -67%) scale(1.07);
+  filter: drop-shadow(0 16px 26px rgba(255, 224, 128, 0.5));
   z-index: 8;
+  outline: none;
 }
 
-.fp-npc-frame {
-  position: relative;
-  width: clamp(80px, 10vw, 118px);
-  height: clamp(80px, 10vw, 118px);
-  border-radius: 50%;
-  overflow: hidden;
-  border: 3.5px solid #f4ca5c;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.62);
-  background: #24332c;
+.fp-npc-sprite {
+  width: clamp(106px, 13.5vw, 168px);
+  height: auto;
+  pointer-events: none;
 }
 
-.fp-npc-standee.has-alert .fp-npc-frame {
-  animation: npcAuraPulse 2.1s ease-in-out infinite;
+.char-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
 }
 
-@keyframes npcAuraPulse {
-  0%, 100% { box-shadow: 0 0 0 4px rgba(244, 202, 92, 0.45), 0 12px 26px rgba(0, 0, 0, 0.62); }
-  50% { box-shadow: 0 0 0 9px rgba(244, 202, 92, 0.2), 0 12px 28px rgba(0, 0, 0, 0.68); }
+.char-body-bob {
+  transform-origin: center bottom;
+  animation: charBreath 3.2s ease-in-out infinite;
+}
+
+.char-head-bob {
+  transform-origin: 60px 66px;
+  animation: charHeadTilt 4.2s ease-in-out infinite;
+}
+
+.char-arm-wave {
+  transform-origin: 0px 0px;
+  animation: charWave 2.4s ease-in-out infinite;
+}
+
+.char-arm-prop {
+  transform-origin: 0px 0px;
+  animation: charPropSway 3.6s ease-in-out infinite;
+}
+
+.char-eyes {
+  transform-origin: 60px 46px;
+  animation: charBlink 4.6s ease-in-out infinite;
+}
+
+.char-tail {
+  transform-origin: 92px 84px;
+  animation: charTailWag 0.65s ease-in-out infinite;
+}
+
+.char-wing-l {
+  transform-origin: 36px 76px;
+  animation: charWingFlapL 2.8s ease-in-out infinite;
+}
+
+.char-wing-r {
+  transform-origin: 84px 76px;
+  animation: charWingFlapR 2.8s ease-in-out infinite;
+}
+
+.char-glow-dot {
+  animation: charGlowPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes charBreath {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50% { transform: scaleY(1.028) translateY(-2.5px); }
+}
+
+@keyframes charHeadTilt {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes charWave {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes charPropSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg); }
+}
+
+@keyframes charBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.12); }
+}
+
+@keyframes charTailWag {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(18deg); }
+}
+
+@keyframes charWingFlapL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes charWingFlapR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-10deg); }
+}
+
+@keyframes charGlowPulse {
+  0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 4px #ffe478); }
+  50% { opacity: 1; filter: drop-shadow(0 0 10px #fff2a6); }
 }
 
 .fp-npc-badge {
   position: absolute;
-  top: 7px;
-  right: 9px;
+  top: 2px;
+  right: 14%;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -2490,11 +2555,12 @@ body[data-mode="dark"] .modal-close:hover {
   display: grid;
   place-items: center;
   animation: badgeHop 1.5s ease-in-out infinite;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
 @keyframes badgeHop {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  50% { transform: translateY(-4px); }
 }
 
 .fp-npc-name {
@@ -2502,8 +2568,8 @@ body[data-mode="dark"] .modal-close:hover {
   color: #fff6df;
   border: 1.5px solid rgba(244, 202, 92, 0.55);
   border-radius: 999px;
-  padding: 3px 12px;
-  font-size: 0.8rem;
+  padding: 2px 12px;
+  font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);

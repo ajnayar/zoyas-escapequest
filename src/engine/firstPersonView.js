@@ -6,8 +6,8 @@
  */
 
 import { getFirstPersonBackdropSrc } from '../art/firstPersonScenes.js';
-import { renderNpcPortrait } from '../art/portraits.js';
-import { AMBIENT_ARTIFACTS } from '../puzzles/megaVault.js';
+import { renderAnimatedCharacter } from '../art/animatedCharacters.js';
+import { getSceneHotspotsForRoom } from '../art/sceneHotspots.js';
 import { sound } from '../audio/sound.js';
 
 export class FirstPersonView {
@@ -39,21 +39,21 @@ export class FirstPersonView {
 
   renderParticles(theme) {
     const glyphMap = {
-      wizard: ['✨', '⭐', '·', '✦'],
-      smuggler: ['·', '✨', '🌊', '◦'],
-      school: ['✨', '·', '✦', '°'],
-      pets: ['🌸', '✨', '🦋', '·']
+      wizard: ['✨', '·', '✦', '·'],
+      smuggler: ['·', '◦', '·', '✦'],
+      school: ['·', '✦', '·', '°'],
+      pets: ['🌸', '·', '✨', '·']
     };
     const glyphs = glyphMap[theme] || glyphMap.wizard;
     this.particlesEl.innerHTML = '';
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 10; i++) {
       const sp = document.createElement('span');
       sp.className = 'fp-particle';
       sp.textContent = glyphs[i % glyphs.length];
-      sp.style.left = `${(i * 8.3 + 4) % 96}%`;
-      sp.style.top = `${(i * 13 + 8) % 80}%`;
-      sp.style.animationDelay = `${(i * 0.55).toFixed(2)}s`;
-      sp.style.animationDuration = `${(5.2 + (i % 4) * 1.4).toFixed(2)}s`;
+      sp.style.left = `${(i * 9.7 + 5) % 94}%`;
+      sp.style.top = `${(i * 12 + 7) % 78}%`;
+      sp.style.animationDelay = `${(i * 0.6).toFixed(2)}s`;
+      sp.style.animationDuration = `${(5.5 + (i % 4) * 1.5).toFixed(2)}s`;
       this.particlesEl.appendChild(sp);
     }
   }
@@ -76,28 +76,44 @@ export class FirstPersonView {
 
     const glow = state.glowHotspots;
 
-    // 0. Animated Interactive Background Artifacts (sparkle whispers & bonus fun!)
-    const artifacts = AMBIENT_ARTIFACTS[state.scenario.id] || AMBIENT_ARTIFACTS.wizard;
-    artifacts.forEach((art, idx) => {
-      const ab = document.createElement('button');
-      ab.type = 'button';
-      ab.className = `fp-ambient-artifact is-anim-${art.anim || 'drift'}`;
-      ab.style.left = `${art.x}%`;
-      ab.style.top = `${art.y}%`;
-      ab.style.animationDelay = `${(idx * 0.45).toFixed(2)}s`;
-      ab.title = art.name;
-      ab.setAttribute('aria-label', `Inspect ${art.name}`);
-      ab.innerHTML = `<span class="fp-ambient-icon">${art.icon}</span>`;
-      ab.addEventListener('click', () => {
+    // 0. Diegetic Interactive Regions mapped directly onto real painted objects in the room image!
+    // Clicking grants real usable Tools / Gifts / Clues into the player's Satchel & Journal.
+    const sceneProps = getSceneHotspotsForRoom(state.scenario.id, room.id);
+    for (const prop of sceneProps) {
+      const foundKey = `scene_prop_${prop.id}`;
+      if (state.isFlagSet(foundKey)) continue;
+
+      const zone = document.createElement('button');
+      zone.type = 'button';
+      zone.className = 'fp-scene-zone' + (glow ? ' is-glow' : '');
+      zone.style.left = `${prop.x}%`;
+      zone.style.top = `${prop.y}%`;
+      zone.style.width = `${prop.w}%`;
+      zone.style.height = `${prop.h}%`;
+      zone.setAttribute('aria-label', `Inspect ${prop.name}`);
+      zone.innerHTML = `<span class="fp-scene-tip">✨ ${escapeHtml(prop.name)}</span>`;
+      zone.addEventListener('click', () => {
         sound.ensureContext();
-        sound.playTalk(680 + idx * 55);
-        ab.classList.remove('is-burst');
-        void ab.offsetWidth;
-        ab.classList.add('is-burst');
-        this.engine.callbacks.onToast(`${art.icon} ${art.name}: ${art.note}`);
+        state.flags.add(foundKey);
+        if (prop.item) {
+          this.engine.giveItem(prop.item);
+          if (prop.item.activatesGlow) {
+            state.glowHotspots = true;
+          }
+        }
+        if (prop.journal) {
+          this.engine.addJournalEntry(foundKey, prop.journal.title, prop.journal.text);
+        }
+        this.engine.callbacks.onToast(
+          prop.item
+            ? `Found ${prop.item.icon} ${prop.item.name} in the ${prop.name}! Added to your Satchel.`
+            : `Inspected ${prop.name}! Clue saved to your Journal.`
+        );
+        this.engine.emitHudUpdate();
+        this.engine.saveNow();
       });
-      this.hotspotLayer.appendChild(ab);
-    });
+      this.hotspotLayer.appendChild(zone);
+    }
 
     // 1. Doors: forward/exit doors sit right on the painted doorway; back doors (←) sit neatly in bottom navBar
     for (const door of room.doors || []) {
@@ -203,26 +219,27 @@ export class FirstPersonView {
       this.hotspotLayer.appendChild(btn);
     }
 
-    // 6. Bigger, Animated Realistic Character Portraits Standing in the Scene
+    // 6. Full-Body Animated Articulated Characters Standing in the Scene (NO static circles!)
     (room.npcs || []).forEach((npc, idx) => {
       const hasAlert = state.doesNpcHaveAlert(npc);
       const pos = npc.fp || mapTileToFp(npc.col, npc.row);
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'fp-npc-standee' + (hasAlert ? ' has-alert' : '');
-      card.style.left = `${pos.x}%`;
-      card.style.top = `${pos.y}%`;
-      card.style.animationDelay = `${(idx * 0.6).toFixed(2)}s`;
-      card.innerHTML = `
-        <div class="fp-npc-frame">
-          ${renderNpcPortrait(npc.portraitId, npc.customFriend || null)}
-          ${hasAlert ? '<span class="fp-npc-badge" aria-label="Has quest or clue">!</span>' : ''}
+      const actor = document.createElement('button');
+      actor.type = 'button';
+      actor.className = 'fp-npc-actor' + (hasAlert ? ' has-alert' : '');
+      actor.style.left = `${pos.x}%`;
+      actor.style.top = `${Math.min(72, pos.y + 8)}%`;
+      actor.style.animationDelay = `${(idx * 0.55).toFixed(2)}s`;
+      actor.setAttribute('aria-label', `Talk to ${npc.name}`);
+      actor.innerHTML = `
+        ${hasAlert ? '<span class="fp-npc-badge" aria-label="Has quest or clue">!</span>' : ''}
+        <div class="fp-npc-sprite">
+          ${renderAnimatedCharacter(npc.portraitId, npc.customFriend || null)}
         </div>
         <span class="fp-npc-name">${escapeHtml(npc.name)}</span>
       `;
-      card.addEventListener('click', () => this.engine.interactNpc(npc));
-      this.hotspotLayer.appendChild(card);
+      actor.addEventListener('click', () => this.engine.interactNpc(npc));
+      this.hotspotLayer.appendChild(actor);
     });
   }
 }
