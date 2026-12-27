@@ -175,9 +175,11 @@ function renderDobbySvg() {
         <polygon points="36,74 84,74 92,120 28,120" fill="#c7b698" stroke="#6c5d46" stroke-width="2"/>
         <line x1="34" y1="96" x2="86" y2="96" stroke="#7c6346" stroke-width="3"/>
         <!-- Waving Arm with Sock -->
-        <g class="char-arm-wave" transform="translate(82,80)">
-          <line x1="0" y1="0" x2="22" y2="-16" stroke="#d9b79c" stroke-width="9" stroke-linecap="round"/>
-          <path d="M18 -20 L28 -24 L30 -12 L24 -8 L20 -10 Z" fill="#e05860" stroke="#702226" stroke-width="1.5"/>
+        <g transform="translate(82,80)">
+          <g class="char-arm-wave">
+            <line x1="0" y1="0" x2="22" y2="-16" stroke="#d9b79c" stroke-width="9" stroke-linecap="round"/>
+            <path d="M18 -20 L28 -24 L30 -12 L24 -8 L20 -10 Z" fill="#e05860" stroke="#702226" stroke-width="1.5"/>
+          </g>
         </g>
         <!-- Left Arm -->
         <line x1="38" y1="80" x2="22" y2="104" stroke="#d9b79c" stroke-width="9" stroke-linecap="round"/>
@@ -243,18 +245,22 @@ export function renderAnimatedCharacter(portraitId, customFriend = null) {
         <path d="M52 78 L50 112 L59 109 L60 78 Z" fill="${p.accent}" opacity="0.92"/>
 
         <!-- Left Arm holding prop -->
-        <g class="char-arm-prop" transform="translate(36,80)">
-          <line x1="0" y1="0" x2="-16" y2="26" stroke="${p.outfit}" stroke-width="12" stroke-linecap="round"/>
-          <circle cx="-16" cy="27" r="6" fill="${p.skin}"/>
-          <g transform="translate(-18,22)">
-            ${renderProp(p.prop)}
+        <g transform="translate(36,80)">
+          <g class="char-arm-prop">
+            <line x1="0" y1="0" x2="-16" y2="26" stroke="${p.outfit}" stroke-width="12" stroke-linecap="round"/>
+            <circle cx="-16" cy="27" r="6" fill="${p.skin}"/>
+            <g transform="translate(-18,22)">
+              ${renderProp(p.prop)}
+            </g>
           </g>
         </g>
 
         <!-- Waving Right Arm -->
-        <g class="char-arm-wave" transform="translate(84,80)">
-          <line x1="0" y1="0" x2="20" y2="-18" stroke="${p.outfit}" stroke-width="12" stroke-linecap="round"/>
-          <circle cx="21" cy="-20" r="6" fill="${p.skin}"/>
+        <g transform="translate(84,80)">
+          <g class="char-arm-wave">
+            <line x1="0" y1="0" x2="20" y2="-18" stroke="${p.outfit}" stroke-width="12" stroke-linecap="round"/>
+            <circle cx="21" cy="-20" r="6" fill="${p.skin}"/>
+          </g>
         </g>
 
         <!-- Head -->

@@ -28,7 +28,7 @@ export const SCENE_HOTSPOTS = {
       {
         id: 'wz_st_orb',
         name: 'Crystal Ball',
-        x: 21, y: 74, w: 9, h: 14,
+        x: 20, y: 78, w: 9, h: 14,
         item: {
           id: 'gift_orb_charm',
           name: 'Orb Fortune Charm',
@@ -43,7 +43,7 @@ export const SCENE_HOTSPOTS = {
       {
         id: 'wz_st_potions',
         name: 'Glowing Potion Bottles',
-        x: 90, y: 78, w: 12, h: 16,
+        x: 90, y: 81, w: 12, h: 16,
         item: {
           id: 'gift_shimmer_vial',
           name: 'Shimmer Vial',

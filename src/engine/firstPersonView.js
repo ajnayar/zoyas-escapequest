@@ -228,7 +228,7 @@ export class FirstPersonView {
       actor.type = 'button';
       actor.className = 'fp-npc-actor' + (hasAlert ? ' has-alert' : '');
       actor.style.left = `${pos.x}%`;
-      actor.style.top = `${Math.min(72, pos.y + 8)}%`;
+      actor.style.top = `${Math.min(58, pos.y)}%`;
       actor.style.animationDelay = `${(idx * 0.55).toFixed(2)}s`;
       actor.setAttribute('aria-label', `Talk to ${npc.name}`);
       actor.innerHTML = `
