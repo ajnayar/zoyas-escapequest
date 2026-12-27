@@ -2413,7 +2413,7 @@ body[data-mode="dark"] .modal-close:hover {
   transform: translateX(-50%) translateY(0);
 }
 
-/* Full-Body Animated Articulated Characters Standing in the Scene */
+/* Realistic Full-Body Painted Characters with Subtle Natural Motion */
 .fp-npc-actor {
   position: absolute;
   transform: translate(-50%, -62%);
@@ -2424,126 +2424,116 @@ body[data-mode="dark"] .modal-close:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   z-index: 4;
-  transition: transform 0.18s ease, filter 0.18s ease;
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.52));
+  transition: transform 0.22s ease, filter 0.22s ease;
 }
 
 .fp-npc-actor:hover,
 .fp-npc-actor:focus-visible {
-  transform: translate(-50%, -67%) scale(1.07);
-  filter: drop-shadow(0 16px 26px rgba(255, 224, 128, 0.5));
+  transform: translate(-50%, -64%) scale(1.045);
   z-index: 8;
   outline: none;
 }
 
+.fp-npc-actor:hover .char-img,
+.fp-npc-actor:focus-visible .char-img {
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(255, 224, 128, 0.52));
+}
+
 .fp-npc-sprite {
-  width: clamp(106px, 13.5vw, 168px);
-  height: auto;
+  position: relative;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.char-figure {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.char-figure.is-size-tall  { height: clamp(188px, 28vh, 275px); }
+.char-figure.is-size-teen  { height: clamp(168px, 25vh, 245px); }
+.char-figure.is-size-small { height: clamp(134px, 20vh, 196px); }
+.char-figure.is-size-pet   { height: clamp(128px, 19vh, 186px); }
+
+.char-floor-shadow {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 78%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.2) 56%, transparent 78%);
   pointer-events: none;
 }
 
-.char-svg {
-  width: 100%;
-  height: auto;
+.char-img {
+  height: 100%;
+  width: auto;
   display: block;
-  overflow: visible;
+  object-fit: contain;
+  transform-origin: 50% 96%;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.5));
+  will-change: transform;
 }
 
-.char-body-bob {
-  transform-origin: center bottom;
-  animation: charBreath 3.2s ease-in-out infinite;
+/* Subtle, life-like grounded motion (feet stay planted!) */
+.char-figure.is-motion-breathe .char-img {
+  animation: realBreathe 4.2s ease-in-out infinite;
 }
 
-.char-head-bob {
-  transform-origin: 60px 66px;
-  animation: charHeadTilt 4.2s ease-in-out infinite;
+.char-figure.is-motion-steady .char-img {
+  animation: realSteady 5.0s ease-in-out infinite;
 }
 
-.char-arm-wave {
-  transform-origin: 0px 0px;
-  animation: charWave 2.4s ease-in-out infinite;
+.char-figure.is-motion-perky .char-img {
+  animation: realPerky 3.4s ease-in-out infinite;
 }
 
-.char-arm-prop {
-  transform-origin: 0px 0px;
-  animation: charPropSway 3.6s ease-in-out infinite;
+.char-figure.is-motion-pet .char-img {
+  animation: realPetAlert 3.1s ease-in-out infinite;
 }
 
-.char-eyes {
-  transform-origin: 60px 46px;
-  animation: charBlink 4.6s ease-in-out infinite;
+.char-figure.is-motion-owl .char-img {
+  animation: realOwlPerch 4.5s ease-in-out infinite;
 }
 
-.char-tail {
-  transform-origin: 92px 84px;
-  animation: charTailWag 0.65s ease-in-out infinite;
+@keyframes realBreathe {
+  0%, 100% { transform: scaleY(1) scaleX(1) rotate(-0.55deg); }
+  50%      { transform: scaleY(1.018) scaleX(0.994) rotate(0.65deg); }
 }
 
-.char-wing-l {
-  transform-origin: 36px 76px;
-  animation: charWingFlapL 2.8s ease-in-out infinite;
+@keyframes realSteady {
+  0%, 100% { transform: scaleY(1) rotate(-0.35deg); }
+  50%      { transform: scaleY(1.014) rotate(0.45deg); }
 }
 
-.char-wing-r {
-  transform-origin: 84px 76px;
-  animation: charWingFlapR 2.8s ease-in-out infinite;
+@keyframes realPerky {
+  0%, 100% { transform: translateY(0) scaleY(1) rotate(-0.9deg); }
+  50%      { transform: translateY(-2.5px) scaleY(1.022) rotate(1.1deg); }
 }
 
-.char-glow-dot {
-  animation: charGlowPulse 1.8s ease-in-out infinite;
+@keyframes realPetAlert {
+  0%, 100% { transform: scaleY(1) rotate(-1.0deg); }
+  45%      { transform: scaleY(1.022) rotate(1.2deg); }
+  75%      { transform: scaleY(1.01) rotate(-0.4deg); }
 }
 
-@keyframes charBreath {
-  0%, 100% { transform: scaleY(1) translateY(0); }
-  50% { transform: scaleY(1.028) translateY(-2.5px); }
-}
-
-@keyframes charHeadTilt {
-  0%, 100% { transform: rotate(-2.2deg); }
-  50% { transform: rotate(2.5deg); }
-}
-
-@keyframes charWave {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(16deg); }
-}
-
-@keyframes charPropSway {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(5deg); }
-}
-
-@keyframes charBlink {
-  0%, 44%, 48%, 100% { transform: scaleY(1); }
-  46% { transform: scaleY(0.12); }
-}
-
-@keyframes charTailWag {
-  0%, 100% { transform: rotate(-14deg); }
-  50% { transform: rotate(18deg); }
-}
-
-@keyframes charWingFlapL {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(10deg); }
-}
-
-@keyframes charWingFlapR {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-10deg); }
-}
-
-@keyframes charGlowPulse {
-  0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 4px #ffe478); }
-  50% { opacity: 1; filter: drop-shadow(0 0 10px #fff2a6); }
+@keyframes realOwlPerch {
+  0%, 100% { transform: scaleY(1) rotate(-0.7deg); }
+  50%      { transform: scaleY(1.015) rotate(0.9deg); }
 }
 
 .fp-npc-badge {
   position: absolute;
-  top: 2px;
-  right: 14%;
+  top: -4px;
+  right: 8%;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -2554,8 +2544,9 @@ body[data-mode="dark"] .modal-close:hover {
   font-weight: 900;
   display: grid;
   place-items: center;
-  animation: badgeHop 1.5s ease-in-out infinite;
+  animation: badgeHop 1.6s ease-in-out infinite;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  z-index: 2;
 }
 
 @keyframes badgeHop {

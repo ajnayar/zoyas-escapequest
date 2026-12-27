@@ -234,7 +234,7 @@ export class FirstPersonView {
       actor.innerHTML = `
         ${hasAlert ? '<span class="fp-npc-badge" aria-label="Has quest or clue">!</span>' : ''}
         <div class="fp-npc-sprite">
-          ${renderAnimatedCharacter(npc.portraitId, npc.customFriend || null)}
+          ${renderAnimatedCharacter(npc.portraitId, npc.customFriend || null, npc)}
         </div>
         <span class="fp-npc-name">${escapeHtml(npc.name)}</span>
       `;
