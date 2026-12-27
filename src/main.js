@@ -782,6 +782,172 @@ $('btn-dpad-toggle').addEventListener('click', () => {
   syncSettingsSwitches();
 });
 
+/* ==================== FULL SCREEN MODE (PC, ANDROID & IPHONE) ==================== */
+let immersiveFullscreen = false;
+let nativeFullscreenEntered = false;
+let nativeFullscreenEnteredAt = 0;
+let shownIosFullscreenTip = false;
+
+function getNativeFullscreenEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+}
+
+function isIosMobile() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPod|iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function isStandalonePwa() {
+  return Boolean(
+    window.navigator.standalone ||
+    (window.matchMedia && (
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: standalone)').matches
+    ))
+  );
+}
+
+function isFullscreenActive() {
+  return Boolean(getNativeFullscreenEl() || immersiveFullscreen);
+}
+
+function syncFullscreenUi() {
+  const active = isFullscreenActive();
+  document.body.classList.toggle('is-fullscreen', active);
+
+  const hubBtn = $('btn-hub-fullscreen');
+  if (hubBtn) {
+    hubBtn.textContent = active ? '✕' : '⛶';
+    hubBtn.classList.toggle('is-active', active);
+    hubBtn.title = active ? 'Exit Full Screen (Esc / F)' : 'Full Screen (F)';
+    hubBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  const gameBtn = $('btn-game-fullscreen');
+  if (gameBtn) {
+    gameBtn.textContent = active ? '✕ Exit Full' : '⛶ Full';
+    gameBtn.classList.toggle('is-active', active);
+    gameBtn.title = active ? 'Exit Full Screen (Esc / F)' : 'Full Screen (F)';
+    gameBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  const toggleEl = $('toggle-fullscreen');
+  if (toggleEl) {
+    toggleEl.setAttribute('aria-checked', String(active));
+  }
+
+  if (engine.running && engine.viewMode === 'topDown') {
+    window.requestAnimationFrame(() => engine.renderer.resizeToContainer($('canvas-stage')));
+  }
+}
+
+async function enterFullscreen() {
+  const root = document.documentElement;
+  const req = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+
+  immersiveFullscreen = true;
+  nativeFullscreenEntered = false;
+  nativeFullscreenEnteredAt = 0;
+  syncFullscreenUi();
+
+  if (typeof req === 'function' && !isIosMobile()) {
+    try {
+      await req.call(root, { navigationUI: 'hide' });
+    } catch {
+      try {
+        await req.call(root);
+      } catch {
+        // Fallback smoothly to CSS immersive full-screen mode
+      }
+    }
+    if (getNativeFullscreenEl()) {
+      nativeFullscreenEntered = true;
+      nativeFullscreenEnteredAt = Date.now();
+    }
+  } else {
+    // iPhone / iPad Safari does not expose Fullscreen API on documentElement:
+    // use 100dvh immersive full-screen layout + scroll to minimize Safari chrome
+    window.scrollTo(0, 1);
+    if (isIosMobile() && !isStandalonePwa() && !shownIosFullscreenTip) {
+      shownIosFullscreenTip = true;
+      showToast('Full Screen active! Tip for iPhone: tap Share → Add to Home Screen for edge-to-edge full screen without Safari bars.');
+    }
+  }
+  syncFullscreenUi();
+}
+
+async function exitFullscreen() {
+  immersiveFullscreen = false;
+  nativeFullscreenEntered = false;
+  nativeFullscreenEnteredAt = 0;
+  const nativeEl = getNativeFullscreenEl();
+  if (nativeEl) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (typeof exit === 'function') {
+      try {
+        await exit.call(document);
+      } catch {
+        // Ignore if already exited
+      }
+    }
+  }
+  syncFullscreenUi();
+}
+
+async function toggleFullscreen() {
+  sound.ensureContext();
+  if (isFullscreenActive()) {
+    await exitFullscreen();
+    sound.playSwitch(false);
+    showToast('Exited Full Screen');
+  } else {
+    await enterFullscreen();
+    sound.playSwitch(true);
+    if (!isIosMobile() || isStandalonePwa()) {
+      showToast('Full Screen Mode enabled! Press Esc or tap Exit Full anytime.');
+    }
+  }
+}
+
+function handleNativeFullscreenChange() {
+  if (getNativeFullscreenEl()) {
+    nativeFullscreenEntered = true;
+    nativeFullscreenEnteredAt = Date.now();
+    immersiveFullscreen = true;
+  } else if (nativeFullscreenEntered) {
+    const elapsed = Date.now() - nativeFullscreenEnteredAt;
+    nativeFullscreenEntered = false;
+    // If the browser/webview bounced out of native fullscreen immediately (<800ms),
+    // stay in immersive CSS full screen instead of canceling the user's click.
+    if (elapsed >= 800) {
+      immersiveFullscreen = false;
+    }
+  }
+  syncFullscreenUi();
+}
+
+document.addEventListener('fullscreenchange', handleNativeFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleNativeFullscreenChange);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && immersiveFullscreen && !getNativeFullscreenEl()) {
+    if (!document.querySelector('dialog[open]')) {
+      exitFullscreen();
+    }
+    return;
+  }
+  if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    toggleFullscreen();
+  }
+});
+
+$('btn-hub-fullscreen')?.addEventListener('click', toggleFullscreen);
+$('btn-game-fullscreen')?.addEventListener('click', toggleFullscreen);
+
 /* ==================== SETTINGS PAGE ==================== */
 const LIVE_GAME_URL = 'https://ajnayar.github.io/zoyas-escapequest/';
 
@@ -800,6 +966,7 @@ function applyDarkMode(enabled) {
 function syncSettingsSwitches() {
   const s = store.getSettings();
   $('toggle-view-mode').setAttribute('aria-checked', String((s.viewMode || 'firstPerson') === 'firstPerson'));
+  $('toggle-fullscreen')?.setAttribute('aria-checked', String(isFullscreenActive()));
   $('toggle-dark-mode').setAttribute('aria-checked', String(Boolean(s.darkMode)));
   $('toggle-sfx').setAttribute('aria-checked', String(Boolean(s.sfx)));
   $('toggle-music').setAttribute('aria-checked', String(Boolean(s.music)));
@@ -837,6 +1004,10 @@ $('toggle-view-mode').addEventListener('click', () => {
   sound.playSwitch(next === 'firstPerson');
   syncSettingsSwitches();
   if (screenGame.hidden) renderHub();
+});
+
+$('toggle-fullscreen')?.addEventListener('click', () => {
+  toggleFullscreen();
 });
 
 $('toggle-dark-mode').addEventListener('click', () => {

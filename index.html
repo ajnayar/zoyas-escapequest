@@ -3,10 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EscapeQuest" />
+  <meta name="theme-color" content="#1a2f26" />
   <title>Zoya's EscapeQuest — Cozy Storybook Room Escape Adventure</title>
   <meta name="description" content="A cozy storybook top-down room escape game for Zoya featuring logic puzzles, math tricks, ciphers, clocks, switches, and 4 magical multi-room worlds." />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232e4a3d'/%3E%3Ccircle cx='24' cy='28' r='12' fill='none' stroke='%23f4c95d' stroke-width='5'/%3E%3Cpath d='M34 32 L54 32 L54 41 M46 32 L46 39' fill='none' stroke='%23f4c95d' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%23f4c95d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=4" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232e4a3d'/%3E%3Ccircle cx='68' cy='80' r='32' fill='none' stroke='%23f4c95d' stroke-width='13'/%3E%3Cpath d='M96 90 L150 90 L150 116 M128 90 L128 110' fill='none' stroke='%23f4c95d' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='68' cy='80' r='10' fill='%23f4c95d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles/main.css?v=5" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -29,6 +36,7 @@
           </button>
           <button id="btn-avatar-open" class="pill-btn" type="button">✨ Avatar</button>
           <button id="btn-trophy-open" class="pill-btn" type="button">🏆 Trophies <span id="header-star-count" class="count-chip">0</span></button>
+          <button id="btn-hub-fullscreen" class="icon-btn" type="button" aria-label="Toggle Full Screen" title="Full Screen (F)">⛶</button>
           <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Toggle sound effects" title="Sound Effects">🔊</button>
           <button id="btn-music-toggle" class="icon-btn" type="button" aria-label="Toggle cozy music" title="Cozy Music">🎵</button>
           <button id="btn-settings-open" class="icon-btn" type="button" aria-label="Open Settings" title="Settings">⚙️</button>
@@ -133,6 +141,7 @@
           <button id="btn-minimap" class="hud-btn" type="button" title="World Map">🗺️ Map</button>
           <button id="btn-reset-blocks" class="hud-btn" type="button" title="Reset movable crates/blocks in this room">↺ Reset Blocks</button>
           <button id="btn-dpad-toggle" class="hud-btn" type="button" title="Toggle On-Screen D-Pad">🎮</button>
+          <button id="btn-game-fullscreen" class="hud-btn" type="button" aria-label="Toggle Full Screen" title="Full Screen (F)">⛶ Full</button>
           <button id="btn-game-sound" class="hud-btn" type="button" aria-label="Toggle Sound">🔊</button>
           <button id="btn-game-settings" class="hud-btn" type="button" aria-label="Open Settings" title="Settings">⚙️</button>
         </div>
@@ -384,6 +393,14 @@
 
           <div class="setting-row">
             <div class="setting-row__info">
+              <strong>⛶ Full Screen Mode (iPhone, Android &amp; PC)</strong>
+              <span>Fill your entire screen (PC/Android native full screen · iPhone immersive mode &amp; Home Screen PWA)</span>
+            </div>
+            <button id="toggle-fullscreen" class="toggle-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle Full Screen Mode"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row__info">
               <strong>🌙 Cozy Dark Mode</strong>
               <span>Soft lantern-lit dark theme for evening play</span>
             </div>
@@ -453,6 +470,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./src/main.js?v=4"></script>
+  <script type="module" src="./src/main.js?v=5"></script>
 </body>
 </html>
