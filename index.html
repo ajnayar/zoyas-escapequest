@@ -13,7 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232e4a3d'/%3E%3Ccircle cx='24' cy='28' r='12' fill='none' stroke='%23f4c95d' stroke-width='5'/%3E%3Cpath d='M34 32 L54 32 L54 41 M46 32 L46 39' fill='none' stroke='%23f4c95d' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%23f4c95d'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232e4a3d'/%3E%3Ccircle cx='68' cy='80' r='32' fill='none' stroke='%23f4c95d' stroke-width='13'/%3E%3Cpath d='M96 90 L150 90 L150 116 M128 90 L128 110' fill='none' stroke='%23f4c95d' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='68' cy='80' r='10' fill='%23f4c95d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles/main.css?v=6" />
+  <link rel="stylesheet" href="./styles/main.css?v=7" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -170,6 +170,21 @@
             <kbd class="kbd-hint">Space</kbd>
           </button>
 
+          <!-- Expandable Side Satchel Icon & Drawer (Right Edge) -->
+          <aside id="satchel-dock" class="satchel-dock" aria-label="Satchel">
+            <button id="btn-satchel-toggle" class="satchel-toggle" type="button" aria-expanded="false" aria-controls="satchel-drawer" title="Open Satchel">
+              <span class="satchel-toggle__icon" aria-hidden="true">🎒</span>
+              <span id="satchel-count" class="satchel-toggle__count">0</span>
+            </button>
+            <div id="satchel-drawer" class="satchel-drawer" hidden>
+              <div class="satchel-drawer__head">
+                <strong>🎒 Satchel</strong>
+                <button id="btn-satchel-close" class="satchel-drawer__close" type="button" aria-label="Collapse Satchel">✕</button>
+              </div>
+              <div id="inventory-slots" class="inventory-slots inventory-slots--drawer" role="listbox" aria-label="Collected artifacts"></div>
+            </div>
+          </aside>
+
           <!-- Optional On-Screen D-Pad & Action Controls -->
           <div id="touch-controls" class="touch-controls" hidden>
             <div class="dpad" aria-label="Directional movement pad">
@@ -186,15 +201,11 @@
         </div>
       </div>
 
-      <!-- Bottom Inventory & Quick Objective Tray -->
-      <footer class="inventory-bar" aria-label="Artifacts and Inventory">
+      <!-- Slim Objective Ribbon -->
+      <footer class="inventory-bar inventory-bar--slim" aria-label="Current Objective">
         <div class="inventory-bar__objective">
           <span class="objective-dot" aria-hidden="true"></span>
-          <span id="hud-objective-text">Explore the room and talk to characters to find clues!</span>
-        </div>
-        <div class="inventory-slots-wrap">
-          <span class="inv-label">Satchel:</span>
-          <div id="inventory-slots" class="inventory-slots" role="listbox" aria-label="Collected artifacts"></div>
+          <span id="hud-objective-text">Talk to characters in the room to discover hidden clues and objects!</span>
         </div>
       </footer>
     </section>
@@ -202,7 +213,7 @@
 
   <!-- ================= DIALOG MODALS (Native <dialog>) ================= -->
 
-  <!-- NPC / Inspect Dialogue Dialog -->
+  <!-- NPC / Inspect Dialogue Dialog with Interactive Multi-Turn Conversation -->
   <dialog id="dialog-dialogue" class="modal modal--dialogue" aria-labelledby="dialogue-speaker">
     <div class="dialogue-card">
       <div class="dialogue-portrait" id="dialogue-portrait" aria-hidden="true"></div>
@@ -214,7 +225,9 @@
           </div>
           <button id="dialogue-close-x" class="modal-close" type="button" aria-label="Close dialogue">✕</button>
         </div>
-        <p id="dialogue-text" class="dialogue-text"></p>
+        <div id="dialogue-thread" class="dialogue-thread" aria-live="polite"></div>
+        <p id="dialogue-text" class="dialogue-text" hidden></p>
+        <div id="dialogue-topics" class="dialogue-topics"></div>
         <div id="dialogue-actions" class="dialogue-actions"></div>
       </div>
     </div>
@@ -470,6 +483,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./src/main.js?v=5"></script>
+  <script type="module" src="./src/main.js?v=7"></script>
 </body>
 </html>

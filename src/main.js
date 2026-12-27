@@ -9,6 +9,7 @@ import { store } from './storage/store.js';
 import { sound } from './audio/sound.js';
 import { renderHumanPortrait, renderNpcPortrait } from './art/portraits.js';
 import { getFirstPersonBackdropSrc } from './art/firstPersonScenes.js';
+import { getSceneHotspotsForRoom } from './art/sceneHotspots.js';
 import { SCENARIO_META, buildScenario } from './scenarios/index.js';
 import { EscapeGameEngine, formatTime } from './engine/game.js';
 import { PuzzleModalController } from './puzzles/modal.js';
@@ -166,6 +167,8 @@ function launchScenario(scenarioId, difficultyId, savedState = null) {
 
   screenHub.hidden = true;
   screenGame.hidden = false;
+  lastInventoryCount = 0;
+  setSatchelExpanded(false);
 
   engine.startRun(scenario, difficultyId, profile.avatar, savedState, viewMode);
   updateDpadUi();
@@ -203,11 +206,23 @@ function renderHud(hud) {
   renderTimer(hud.timer);
 
   const slotsEl = $('inventory-slots');
+  const countEl = $('satchel-count');
+  const toggleBtn = $('btn-satchel-toggle');
+  if (countEl) {
+    countEl.textContent = String(hud.inventory.length);
+  }
+  if (toggleBtn && hud.inventory.length > lastInventoryCount) {
+    toggleBtn.classList.remove('has-new');
+    void toggleBtn.offsetWidth;
+    toggleBtn.classList.add('has-new');
+  }
+  lastInventoryCount = hud.inventory.length;
+
   slotsEl.innerHTML = '';
   if (!hud.inventory.length) {
     const empty = document.createElement('span');
     empty.className = 'inv-empty';
-    empty.textContent = 'Empty — lift props & trade with friends!';
+    empty.textContent = 'Empty — chat with characters & click hidden objects in the room!';
     slotsEl.appendChild(empty);
   } else {
     for (const item of hud.inventory) {
@@ -215,12 +230,44 @@ function renderHud(hud) {
       btn.type = 'button';
       btn.className = 'inv-slot' + (item.id === hud.selectedItemId ? ' is-selected' : '');
       btn.title = item.desc || item.name;
-      btn.innerHTML = `<span>${item.icon}</span><span>${escapeHtml(item.name)}</span>`;
+      btn.innerHTML = `
+        <span class="inv-slot__icon">${item.icon}</span>
+        <span class="inv-slot__meta">
+          <strong>${escapeHtml(item.name)}</strong>
+          ${item.desc ? `<small>${escapeHtml(item.desc)}</small>` : ''}
+        </span>
+      `;
       btn.addEventListener('click', () => engine.selectInventoryItem(item.id));
       slotsEl.appendChild(btn);
     }
   }
 }
+
+let satchelExpanded = false;
+let lastInventoryCount = 0;
+
+function setSatchelExpanded(open) {
+  satchelExpanded = Boolean(open);
+  const drawer = $('satchel-drawer');
+  const toggleBtn = $('btn-satchel-toggle');
+  if (drawer) drawer.hidden = !satchelExpanded;
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('is-open', satchelExpanded);
+    toggleBtn.setAttribute('aria-expanded', String(satchelExpanded));
+    toggleBtn.title = satchelExpanded ? 'Collapse Satchel' : 'Open Satchel';
+  }
+}
+
+$('btn-satchel-toggle')?.addEventListener('click', () => {
+  sound.ensureContext();
+  sound.playSwitch(!satchelExpanded);
+  setSatchelExpanded(!satchelExpanded);
+});
+
+$('btn-satchel-close')?.addEventListener('click', () => {
+  sound.playSwitch(false);
+  setSatchelExpanded(false);
+});
 
 function renderTimer(timer) {
   $('hud-timer-icon').textContent = timer.timed ? '⏳' : '⏱️';
@@ -267,12 +314,134 @@ function updateDpadUi() {
 }
 
 /* ==================== NPC & INSPECT DIALOGUE ==================== */
+const NPC_CONVERSATION_LORE = {
+  hermione: [
+    'According to Hogwarts: A History, clever wizards always test the desks, spellbook shelves, and brass instruments—objects glow softly the moment you tap them!',
+    'Remember, clues you uncover in one chamber often unlock a riddle or vault seal in another room. Keep checking your Clues Journal!'
+  ],
+  ron: [
+    'Blimey, I swear I saw something tucked under a tapestry rug or glowing near the potion bottles earlier—give them a tap!',
+    'Whenever a lock asks for numbers or symbols, it usually connects to something you already spotted in an earlier room.'
+  ],
+  hagrid: [
+    'Shouldn’t have said that, should I—heh! Keep yer eyes peeled on the shelves, lanterns, and iron levers round the stonework.',
+    'If a doorway feels stuck, try pushin’ heavy blocks onto floor plates or pullin’ a wall lever first!'
+  ],
+  dobby: [
+    'Dobby loves secrets! Tap anything curious in the room—bookshelves, rugs, jars, or portraits—and watch for a golden shimmer!',
+    'Dobby knows that friends love thoughtful gifts from your Satchel too!'
+  ],
+  julian: [
+    'Stay sharp like proper detectives! Tap around the walls, lanterns, crates, and stone alcoves to spot hidden catches.',
+    'Don’t forget you can travel back through earlier chambers anytime using the Map or doorway buttons.'
+  ],
+  dick: [
+    'My pocket torch says there are always secret compartments near wooden chests, maps, and wall stones!',
+    'Check every note saved in your Clues Journal—smugglers love splitting codes across two rooms.'
+  ],
+  anne: [
+    'I always check cozy corners first—rugs, baskets, shelves, and tidy little boxes hide the best surprises!',
+    'If you find a tasty treat or shiny keepsake, open your Satchel on the right edge to inspect it.'
+  ],
+  george: [
+    'Timmy and I never miss a hidden latch! Try tapping the stonework, ropes, and old lanterns around the room.',
+    'If a lever has a timer, dash straight for the archway before it clicks shut!'
+  ],
+  timmy: [
+    'Woof! *Timmy taps his paw toward the floor and sniffs curiously around the corners of the room!*',
+    'Arf! *Timmy wags his tail happily—he senses hidden treats and secret latches nearby!*'
+  ],
+  poppy: [
+    'Woof-woof! *Poppy’s golden ears perk up as she noses gently toward shiny curiosities tucked around the room!*',
+    'Yip! *Poppy does a happy spin—she knows every ribbon, cookie jar, and flower pot might hide a clue!*'
+  ],
+  miles: [
+    'Ruff! *Miles tilts his head with gleaming eyes and points his nose toward the garden benches, pots, and pantry jars!*',
+    'Woof! *Miles gives a friendly paw-bump—tap anything interesting in the room and watch it glow!*'
+  ],
+  barnaby: [
+    'Hoo-hoo! From up high I spot everything—tucked-away letters, glowing lanterns, and switches along the walls!',
+    'Hoo! Wisdom grows when you ask each friend what hides in their room and check your Clues Journal.'
+  ]
+};
+
+function describePosition(pos) {
+  if (!pos) return 'in this room';
+  const horiz = pos.x < 35 ? 'on the left side' : (pos.x > 65 ? 'on the right side' : 'near the center');
+  const vert = pos.y < 36 ? 'high up' : (pos.y > 68 ? 'down near the floor' : 'mid-room');
+  return `${horiz} (${vert})`;
+}
+
+function buildRoomDiscoveryClue(state) {
+  if (!state || !state.currentRoom) {
+    return 'Look closely around the room and tap anything intriguing—hidden items glow the moment you touch them!';
+  }
+  const room = state.currentRoom;
+  const leads = [];
+
+  for (const obj of room.objects || []) {
+    if (obj.itemId && state.hasCollectedItem(obj.itemId)) continue;
+    if (obj.puzzleId && state.solvedPuzzles.has(obj.puzzleId)) continue;
+    leads.push(`• ${obj.name} — ${describePosition(obj.fp)}`);
+  }
+
+  for (const prop of room.liftables || []) {
+    if (state.isFlagSet(`lifted_${prop.id}`)) continue;
+    leads.push(`• Try lifting the ${prop.name} — ${describePosition(prop.fp)}`);
+  }
+
+  for (const sw of room.switches || []) {
+    if (!sw.timed && state.isSwitchOn(sw.id)) continue;
+    leads.push(`• Look for the ${sw.name} — ${describePosition(sw.fp)}`);
+  }
+
+  if ((room.plates || []).length > 0 && room.platesFlag && !state.isFlagSet(room.platesFlag)) {
+    const label = room.platesStationName || 'the floor plates mechanism';
+    leads.push(`• ${label} — ${describePosition(room.platesFp || { x: 50, y: 76 })}`);
+  }
+
+  const sceneProps = getSceneHotspotsForRoom(state.scenario.id, room.id);
+  for (const prop of sceneProps) {
+    if (state.isFlagSet(`scene_prop_${prop.id}`)) continue;
+    leads.push(`• Inspect the ${prop.name} — ${describePosition(prop)}`);
+  }
+
+  for (const door of room.doors || []) {
+    if (door.label.startsWith('←')) continue;
+    const unlocked = state.isDoorUnlocked(door);
+    leads.push(`• ${door.label} (${unlocked ? 'ready to open!' : 'locked doorway'}) — ${describePosition(door.fp)}`);
+  }
+
+  if (!leads.length) {
+    return `You’ve already uncovered every secret in ${room.name}! Check the archway or open your Map to visit another room.`;
+  }
+  const shown = leads.slice(0, 6).join('\n');
+  return `Here’s what I noticed tucked around ${room.name} (tap them directly in the scene to watch them shimmer!):\n${shown}`;
+}
+
+function appendDialogueBubble(threadEl, who, text, side = 'npc') {
+  const bubble = document.createElement('div');
+  bubble.className = `dialogue-bubble dialogue-bubble--${side}`;
+  bubble.innerHTML = `
+    <span class="dialogue-bubble__who">${escapeHtml(who)}</span>
+    <p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>
+  `;
+  threadEl.appendChild(bubble);
+  threadEl.scrollTop = threadEl.scrollHeight;
+}
+
 function openInspectDialogue(title, icon, text) {
   const dlg = $('dialog-dialogue');
   $('dialogue-portrait').innerHTML = `<div style="width:100%;height:100%;display:grid;place-items:center;font-size:48px;">${icon || '📜'}</div>`;
   $('dialogue-speaker').textContent = title;
   $('dialogue-role').textContent = 'Added to Detective Journal';
   $('dialogue-text').textContent = text;
+
+  const thread = $('dialogue-thread');
+  thread.innerHTML = '';
+  appendDialogueBubble(thread, title, text, 'npc');
+  $('dialogue-topics').innerHTML = '';
+
   const actions = $('dialogue-actions');
   actions.innerHTML = '';
 
@@ -291,10 +460,78 @@ function openInspectDialogue(title, icon, text) {
 function openNpcDialogue(npc, view, handlers) {
   engine.markNpcMet(npc.id);
   const dlg = $('dialog-dialogue');
+  const playerName = store.getActiveProfile().name || 'You';
   $('dialogue-portrait').innerHTML = renderNpcPortrait(npc.portraitId, npc.customFriend || null);
   $('dialogue-speaker').textContent = npc.name;
   $('dialogue-role').textContent = npc.role || '';
   $('dialogue-text').textContent = view.text;
+
+  const thread = $('dialogue-thread');
+  thread.innerHTML = '';
+  appendDialogueBubble(thread, npc.name, view.text, 'npc');
+
+  const topics = $('dialogue-topics');
+  topics.innerHTML = '';
+
+  const addTopicButton = (label, playerLine, getReply) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'topic-chip';
+    chip.textContent = label;
+    chip.addEventListener('click', () => {
+      appendDialogueBubble(thread, playerName, playerLine, 'player');
+      const reply = getReply();
+      appendDialogueBubble(thread, npc.name, reply, 'npc');
+      $('dialogue-text').textContent = reply;
+      chip.disabled = true;
+      sound.playTalk(540);
+    });
+    topics.appendChild(chip);
+    return chip;
+  };
+
+  // Topic 1: Discover hidden items/puzzles/switches in this room (replaces floating headers!)
+  addTopicButton(
+    '🔍 What hidden things should I check in this room?',
+    'What hidden things should I look for in this room?',
+    () => {
+      const discovery = buildRoomDiscoveryClue(engine.state);
+      if (engine.state?.currentRoom) {
+        const room = engine.state.currentRoom;
+        engine.addJournalEntry(
+          `chat_leads_${room.id}_${npc.id}`,
+          `${npc.name}’s Notes on ${room.name}`,
+          discovery
+        );
+        engine.emitHudUpdate();
+        engine.saveNow();
+      }
+      return discovery;
+    }
+  );
+
+  // Topic 2: Character-voiced story / friendly secret
+  const lorePool = NPC_CONVERSATION_LORE[npc.portraitId] || [
+    `I’m so glad you’re here, ${playerName}! Look closely at the furniture, walls, and floor—clicking hidden curiosities makes them shimmer!`,
+    `Teamwork makes every escape room easier. Open your Satchel on the right edge whenever you want to inspect artifacts you’ve collected!`
+  ];
+  let loreIdx = 0;
+  addTopicButton(
+    `💬 Tell me a secret, ${npc.name}!`,
+    `Tell me a secret about this place, ${npc.name}!`,
+    () => {
+      const line = lorePool[loreIdx % lorePool.length];
+      loreIdx += 1;
+      return line;
+    }
+  );
+
+  // Topic 3: Next-step puzzle clue
+  addTopicButton(
+    '💡 Can you give me a clue for our next step?',
+    'Can you give me a clue for our next step?',
+    () => `💡 ${handlers.onAskHint()}`
+  );
 
   const actions = $('dialogue-actions');
   actions.innerHTML = '';
@@ -305,24 +542,14 @@ function openNpcDialogue(npc, view, handlers) {
     tradeBtn.className = 'btn btn--gold';
     tradeBtn.textContent = `🎁 ${handlers.tradeLabel}`;
     tradeBtn.addEventListener('click', () => {
+      appendDialogueBubble(thread, playerName, `Here you go, ${npc.name}! (${handlers.tradeLabel})`, 'player');
       const thanks = handlers.onTrade();
+      appendDialogueBubble(thread, npc.name, thanks, 'npc');
       $('dialogue-text').textContent = thanks;
       tradeBtn.remove();
     });
     actions.appendChild(tradeBtn);
   }
-
-  const hintBtn = document.createElement('button');
-  hintBtn.type = 'button';
-  hintBtn.className = 'btn btn--soft';
-  hintBtn.textContent = '💡 Ask for a Hint';
-  hintBtn.addEventListener('click', () => {
-    const hint = handlers.onAskHint();
-    $('dialogue-text').textContent = `💡 ${hint}`;
-    hintBtn.disabled = true;
-    sound.playTalk(560);
-  });
-  actions.appendChild(hintBtn);
 
   const byeBtn = document.createElement('button');
   byeBtn.type = 'button';

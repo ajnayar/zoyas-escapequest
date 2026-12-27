@@ -6,7 +6,7 @@
  */
 
 import { getFirstPersonBackdropSrc } from '../art/firstPersonScenes.js';
-import { renderAnimatedCharacter } from '../art/animatedCharacters.js';
+import { getCharacterSpec, renderAnimatedCharacter } from '../art/animatedCharacters.js';
 import { getSceneHotspotsForRoom } from '../art/sceneHotspots.js';
 import { sound } from '../audio/sound.js';
 
@@ -46,16 +46,45 @@ export class FirstPersonView {
     };
     const glyphs = glyphMap[theme] || glyphMap.wizard;
     this.particlesEl.innerHTML = '';
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 8; i++) {
       const sp = document.createElement('span');
       sp.className = 'fp-particle';
       sp.textContent = glyphs[i % glyphs.length];
-      sp.style.left = `${(i * 9.7 + 5) % 94}%`;
-      sp.style.top = `${(i * 12 + 7) % 78}%`;
-      sp.style.animationDelay = `${(i * 0.6).toFixed(2)}s`;
-      sp.style.animationDuration = `${(5.5 + (i % 4) * 1.5).toFixed(2)}s`;
+      sp.style.left = `${(i * 11.7 + 5) % 94}%`;
+      sp.style.top = `${(i * 13 + 7) % 76}%`;
+      sp.style.animationDelay = `${(i * 0.65).toFixed(2)}s`;
+      sp.style.animationDuration = `${(5.8 + (i % 4) * 1.5).toFixed(2)}s`;
       this.particlesEl.appendChild(sp);
     }
+  }
+
+  /**
+   * Create a clean, invisible diegetic hotspot directly over a painted object
+   * (no floating text banner, no dotted lines!). Subtle motion & warm radial glow
+   * appear ONLY when the player clicks the object.
+   */
+  createDiegeticHotspot({ x, y, w = 11, h = 15, ariaLabel, kind = 'item', onClick }) {
+    const zone = document.createElement('button');
+    zone.type = 'button';
+    zone.className = `fp-diegetic fp-diegetic--${kind}`;
+    zone.style.left = `${x}%`;
+    zone.style.top = `${y}%`;
+    zone.style.width = `${w}%`;
+    zone.style.height = `${h}%`;
+    zone.setAttribute('aria-label', ariaLabel);
+    zone.innerHTML = `<span class="fp-diegetic-glow" aria-hidden="true"></span>`;
+
+    zone.addEventListener('click', () => {
+      sound.ensureContext();
+      zone.classList.remove('is-clicked');
+      void zone.offsetWidth;
+      zone.classList.add('is-clicked');
+      // Let the subtle click glow & motion register cleanly right as interaction fires
+      window.setTimeout(() => {
+        onClick();
+      }, 170);
+    });
+    return zone;
   }
 
   render(state) {
@@ -74,48 +103,40 @@ export class FirstPersonView {
     this.hotspotLayer.innerHTML = '';
     this.navBar.innerHTML = '';
 
-    const glow = state.glowHotspots;
-
-    // 0. Diegetic Interactive Regions mapped directly onto real painted objects in the room image!
-    // Clicking grants real usable Tools / Gifts / Clues into the player's Satchel & Journal.
+    // 0. Diegetic Painted-Scene Hidden Treasures (click-only glow & motion -> Satchel Tools & Gifts)
     const sceneProps = getSceneHotspotsForRoom(state.scenario.id, room.id);
     for (const prop of sceneProps) {
       const foundKey = `scene_prop_${prop.id}`;
       if (state.isFlagSet(foundKey)) continue;
 
-      const zone = document.createElement('button');
-      zone.type = 'button';
-      zone.className = 'fp-scene-zone' + (glow ? ' is-glow' : '');
-      zone.style.left = `${prop.x}%`;
-      zone.style.top = `${prop.y}%`;
-      zone.style.width = `${prop.w}%`;
-      zone.style.height = `${prop.h}%`;
-      zone.setAttribute('aria-label', `Inspect ${prop.name}`);
-      zone.innerHTML = `<span class="fp-scene-tip">✨ ${escapeHtml(prop.name)}</span>`;
-      zone.addEventListener('click', () => {
-        sound.ensureContext();
-        state.flags.add(foundKey);
-        if (prop.item) {
-          this.engine.giveItem(prop.item);
-          if (prop.item.activatesGlow) {
-            state.glowHotspots = true;
+      const zone = this.createDiegeticHotspot({
+        x: prop.x,
+        y: prop.y,
+        w: prop.w || 11,
+        h: prop.h || 15,
+        ariaLabel: `Inspect ${prop.name}`,
+        kind: 'scene',
+        onClick: () => {
+          state.flags.add(foundKey);
+          if (prop.item) {
+            this.engine.giveItem(prop.item);
           }
+          if (prop.journal) {
+            this.engine.addJournalEntry(foundKey, prop.journal.title, prop.journal.text);
+          }
+          this.engine.callbacks.onToast(
+            prop.item
+              ? `Found ${prop.item.icon} ${prop.item.name} in the ${prop.name}! Added to your Satchel.`
+              : `Inspected ${prop.name}! Clue saved to your Journal.`
+          );
+          this.engine.emitHudUpdate();
+          this.engine.saveNow();
         }
-        if (prop.journal) {
-          this.engine.addJournalEntry(foundKey, prop.journal.title, prop.journal.text);
-        }
-        this.engine.callbacks.onToast(
-          prop.item
-            ? `Found ${prop.item.icon} ${prop.item.name} in the ${prop.name}! Added to your Satchel.`
-            : `Inspected ${prop.name}! Clue saved to your Journal.`
-        );
-        this.engine.emitHudUpdate();
-        this.engine.saveNow();
       });
       this.hotspotLayer.appendChild(zone);
     }
 
-    // 1. Doors: forward/exit doors sit right on the painted doorway; back doors (←) sit neatly in bottom navBar
+    // 1. Doors: back doors (←) sit neatly in bottom navBar; forward/exit doors are diegetic over the painted archway
     for (const door of room.doors || []) {
       const unlocked = state.isDoorUnlocked(door);
       if (door.label.startsWith('←')) {
@@ -129,110 +150,106 @@ export class FirstPersonView {
       }
 
       const pos = door.fp || mapTileToFp(door.col, door.row);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'fp-hotspot fp-hotspot--door' + (unlocked ? ' is-open' : ' is-locked') + (door.isExit ? ' is-exit' : '');
-      btn.style.left = `${pos.x}%`;
-      btn.style.top = `${pos.y}%`;
-      btn.innerHTML = `
-        <span class="fp-pin-icon">${unlocked ? (door.isExit ? '🌟' : '🚪') : '🔒'}</span>
-        <span class="fp-pin-label">${escapeHtml(door.label)}</span>
-      `;
-      btn.addEventListener('click', () => this.engine.activateDoor(door));
-      this.hotspotLayer.appendChild(btn);
+      const zone = this.createDiegeticHotspot({
+        x: pos.x,
+        y: pos.y,
+        w: 15,
+        h: 32,
+        ariaLabel: `${door.label}${unlocked ? ' (Unlocked)' : ' (Locked)'}`,
+        kind: 'door',
+        onClick: () => this.engine.activateDoor(door)
+      });
+      this.hotspotLayer.appendChild(zone);
     }
 
-    // 2. Liftable props (rugs, cushions, cauldron lids, sails, flower pots)
+    // 2. Liftable props (rugs, cushions, cauldron lids, sails, flower pots — NO floating label!)
     for (const prop of room.liftables || []) {
       const lifted = state.isFlagSet(`lifted_${prop.id}`);
       if (lifted) continue;
       const pos = prop.fp || mapTileToFp(prop.col, prop.row);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'fp-hotspot fp-hotspot--prop' + (glow ? ' is-glow' : '');
-      btn.style.left = `${pos.x}%`;
-      btn.style.top = `${pos.y}%`;
-      btn.innerHTML = `
-        <span class="fp-pin-icon">${prop.icon || '🔍'}</span>
-        <span class="fp-pin-label">Lift ${escapeHtml(prop.name)}</span>
-      `;
-      btn.addEventListener('click', () => this.engine.interactLiftable(prop));
-      this.hotspotLayer.appendChild(btn);
+      const zone = this.createDiegeticHotspot({
+        x: pos.x,
+        y: pos.y,
+        w: 16,
+        h: 15,
+        ariaLabel: `Lift ${prop.name}`,
+        kind: 'prop',
+        onClick: () => this.engine.interactLiftable(prop)
+      });
+      this.hotspotLayer.appendChild(zone);
     }
 
-    // 3. Switches & Timed Levers
+    // 3. Switches & Timed Levers (diegetic — click glows & pulls!)
     for (const sw of room.switches || []) {
       const isOn = state.isSwitchOn(sw.id);
       const pos = sw.fp || mapTileToFp(sw.col, sw.row);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'fp-hotspot fp-hotspot--switch' + (isOn ? ' is-on' : '') + (glow && !isOn ? ' is-glow' : '');
-      btn.style.left = `${pos.x}%`;
-      btn.style.top = `${pos.y}%`;
-      btn.innerHTML = `
-        <span class="fp-pin-icon">${isOn ? '🟢' : '🎚️'}</span>
-        <span class="fp-pin-label">${escapeHtml(sw.name)} (${isOn ? 'ON' : 'PULL'})</span>
-      `;
-      btn.addEventListener('click', () => this.engine.interactSwitch(sw));
-      this.hotspotLayer.appendChild(btn);
+      const zone = this.createDiegeticHotspot({
+        x: pos.x,
+        y: pos.y,
+        w: 10,
+        h: 14,
+        ariaLabel: `${sw.name} (${isOn ? 'ON' : 'PULL'})`,
+        kind: 'switch',
+        onClick: () => this.engine.interactSwitch(sw)
+      });
+      this.hotspotLayer.appendChild(zone);
     }
 
     // 4. Movable Blocks -> Floor Plates Alignment Station (when room has plates!)
     if ((room.plates || []).length > 0 && room.platesFlag) {
-      const solved = state.isFlagSet(room.platesFlag);
-      const pos = room.platesFp || { x: 50, y: 74 };
+      const pos = room.platesFp || { x: 50, y: 76 };
       const firstBlock = (room.blocks || [])[0];
-      const icon = firstBlock?.icon || '📦';
       const label = room.platesStationName || `Align ${firstBlock?.name || 'Blocks'}s`;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'fp-hotspot fp-hotspot--puzzle' + (solved ? ' is-solved' : '') + (glow && !solved ? ' is-glow' : '');
-      btn.style.left = `${pos.x}%`;
-      btn.style.top = `${pos.y}%`;
-      btn.innerHTML = `
-        <span class="fp-pin-icon">${solved ? '✅' : icon}</span>
-        <span class="fp-pin-label">${escapeHtml(label)}</span>
-      `;
-      btn.addEventListener('click', () => this.engine.openPlateAlignModal(room));
-      this.hotspotLayer.appendChild(btn);
+      const zone = this.createDiegeticHotspot({
+        x: pos.x,
+        y: pos.y,
+        w: 16,
+        h: 16,
+        ariaLabel: label,
+        kind: 'puzzle',
+        onClick: () => this.engine.openPlateAlignModal(room)
+      });
+      this.hotspotLayer.appendChild(zone);
     }
 
-    // 5. Puzzle Stations, Treats, and Inspectable Clues
+    // 5. Puzzle Stations, Treats, and Inspectable Clues (NO floating header pills!)
     for (const obj of room.objects || []) {
       if (obj.itemId && state.hasCollectedItem(obj.itemId)) continue;
-      const solved = obj.puzzleId ? state.isPuzzleSolved(obj.puzzleId) : false;
       const pos = obj.fp || mapTileToFp(obj.col, obj.row);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'fp-hotspot fp-hotspot--puzzle' + (solved ? ' is-solved' : '') + (glow && !solved ? ' is-glow' : '');
-      btn.style.left = `${pos.x}%`;
-      btn.style.top = `${pos.y}%`;
-      btn.innerHTML = `
-        <span class="fp-pin-icon">${solved ? '✅' : (obj.icon || '✨')}</span>
-        <span class="fp-pin-label">${escapeHtml(obj.name)}</span>
-      `;
-      btn.addEventListener('click', () => this.engine.interactObject(obj));
-      this.hotspotLayer.appendChild(btn);
+      const zone = this.createDiegeticHotspot({
+        x: pos.x,
+        y: pos.y,
+        w: 13,
+        h: 16,
+        ariaLabel: obj.name,
+        kind: 'puzzle',
+        onClick: () => this.engine.interactObject(obj)
+      });
+      this.hotspotLayer.appendChild(zone);
     }
 
-    // 6. Full-Body Animated Articulated Characters Standing in the Scene (NO static circles!)
+    // 6. Lifelike Grounded Full-Body Painted Characters Standing Firmly on the Room Floor
     (room.npcs || []).forEach((npc, idx) => {
       const hasAlert = state.doesNpcHaveAlert(npc);
       const pos = npc.fp || mapTileToFp(npc.col, npc.row);
+      const spec = getCharacterSpec(npc.portraitId, npc.customFriend || null, npc);
+
+      // Anchor NPCs firmly on the real floor plane (never floating mid-wall/mid-window!)
+      const floorX = Math.max(16, Math.min(84, pos.x));
+      const floorY = spec.floorY || 88;
 
       const actor = document.createElement('button');
       actor.type = 'button';
-      actor.className = 'fp-npc-actor' + (hasAlert ? ' has-alert' : '');
-      actor.style.left = `${pos.x}%`;
-      actor.style.top = `${Math.min(58, pos.y)}%`;
+      actor.className = `fp-npc-actor ${spec.sizeClass}` + (hasAlert ? ' has-alert' : '');
+      actor.style.left = `${floorX}%`;
+      actor.style.top = `${floorY}%`;
       actor.style.animationDelay = `${(idx * 0.55).toFixed(2)}s`;
       actor.setAttribute('aria-label', `Talk to ${npc.name}`);
       actor.innerHTML = `
-        ${hasAlert ? '<span class="fp-npc-badge" aria-label="Has quest or clue">!</span>' : ''}
         <div class="fp-npc-sprite">
           ${renderAnimatedCharacter(npc.portraitId, npc.customFriend || null, npc)}
         </div>
